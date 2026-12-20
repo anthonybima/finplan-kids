@@ -3,7 +3,7 @@ import { UnitPile } from '../components/Fx';
 import { Mascot } from '../components/Mascot';
 import { Button, Card, Chips, Field, H, Modal, NumInput } from '../components/ui';
 import { WEATHER_EMOJI, advise, riskScore, type Alloc } from '../lib/advisor';
-import { PENGUIN_SYSTEM, askPenguin } from '../lib/claude';
+import { PENGUIN_SYSTEM, askPenguin, canUseClaude } from '../lib/claude';
 import { NUM_LOC } from '../lib/money';
 import { fmtShort } from '../lib/format';
 import { actions, useApp } from '../lib/store';
@@ -20,7 +20,7 @@ export default function Advisor() {
   const m = g.macro, adv = advise(m, kid.horizon, kid.quiz), rs = riskScore(kid.quiz);
   const setQuiz = (i: number, v: number) => actions.setKid((k) => ({ ...k, quiz: k.quiz.map((x, j) => (j === i ? v : x)) }));
   const dials: [string, string, string][] = [
-    ['biRate', `${m.biRate}%`, t('trend.' + m.biTrend)], ['inflation', `${m.inflation}%`, ''], ['growth', `~${m.growth}%`, ''], ['usdIdr', m.usdIdr.toLocaleString(NUM_LOC[lang]), m.usdIdr > 17000 ? '↓ rupiah' : ''], ['fed', `${m.fed}%`, t('trend.' + m.fedTrend)],
+    ['biRate', `${m.biRate}%`, t('trend.' + m.biTrend)], ['inflation', `${m.inflation}%`, ''], ['growth', `~${m.growth}%`, ''], ['usdIdr', m.usdIdr.toLocaleString(NUM_LOC[lang]), m.usdIdr > 17000 ? t('macro.weakIdr') : ''], ['fed', `${m.fed}%`, t('trend.' + m.fedTrend)],
   ];
   const context = `Money weather: ${adv.weather}. BI-Rate ${m.biRate}% (${m.biTrend}), inflation ${m.inflation}%, growth ${m.growth}%, USD/IDR ${m.usdIdr}, Fed ${m.fed}% (${m.fedTrend}), data as of ${m.asOf}.
 Kid: ${profile.name}, horizon ${kid.horizon}, brave-meter ${rs}/6. Advisor's picture: cash ${adv.alloc.cash}%, bonds ${adv.alloc.bonds}%, stocks ${adv.alloc.stocks}%. Pocket money ${money(kid.allowance)} a month.`;
@@ -80,7 +80,7 @@ function AskPenguin({ system }: { system: string }) {
   return (
     <Card>
       <div className="row"><Mascot mood={busy ? 'thinking' : 'happy'} size={64} /><H>{t('ask.title')}</H></div>
-      {!g.apiKey ? <p className="muted">{t('ask.needKey')}</p> : (
+      {!canUseClaude(g.apiKey) ? <p className="muted">{t('ask.needKey')}</p> : (
         <>
           <div className="chat">
             <div className="bubble bot">{t('ask.hello')}</div>

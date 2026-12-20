@@ -10,6 +10,20 @@ export const READ_MODEL = 'claude-haiku-5-5';
 export const CHAT_MODEL = 'claude-sonnet-5-5';
 const URL = 'https://api.anthropic.com/v1/messages';
 
+/** Inside a Claude artifact: Claude answers on the viewer's own account (no API key). */
+type Host = { use(name: string): Promise<any> };
+const host = (): Host | undefined => (globalThis as any).claude;
+export const inClaude = () => typeof host()?.use === 'function';
+const memo: Record<string, Promise<any>> = {};
+export const hostCap = (name: string): Promise<any> => (memo[name] ??= inClaude() ? host()!.use(name).catch(() => null) : Promise.resolve(null));
+/** True when Claude features can run: own key, or running inside Claude. */
+export const canUseClaude = (apiKey?: string) => !!apiKey || inClaude();
+async function viaHost(input: string | { role: 'user' | 'assistant'; content: string }[], opts: object): Promise<string> {
+  const sample = await hostCap('sample');
+  if (!sample) throw new Error('nokey');
+  return (await sample(input, { cache: false, ...opts })).text as string;
+}
+
 async function post(apiKey: string | undefined, body: object, timeoutMs: number): Promise<string> {
   if (!apiKey) throw new Error('nokey');
   const ac = new AbortController(), timer = setTimeout(() => ac.abort(), timeoutMs);
@@ -61,6 +75,11 @@ amount is positive, a plain number (1.234.567 = 1234567; "250rb" = 250000). dire
 
 export async function readWithClaude(apiKey: string | undefined, files: File[], lang: Lang = 'en'): Promise<StRow[]> {
   if (files.length > 6) throw new Error('Up to 6 files');
+  if (!apiKey && inClaude()) {
+    if (files.some((f) => !/^image\//.test(f.type))) throw new Error('Inside Claude, use photos or screenshots (PDF: use the File option)');
+    const images = await Promise.all(files.map((f) => toJpeg(f)));
+    return rowsFromAI(extractJSON(await viaHost(READ_PROMPT(lang), { images, modelTier: 'default' })));
+  }
   const blocks = await Promise.all(files.map(fileToBlock));
   const text = await post(apiKey, { model: READ_MODEL, max_tokens: 8000, messages: [{ role: 'user', content: [...blocks, { type: 'text', text: READ_PROMPT(lang) }] }] }, 120000);
   return rowsFromAI(extractJSON(text));
@@ -71,5 +90,12 @@ Use the kid's own numbers from the app when relevant. Teach ideas (saving, budge
 App numbers:
 ${context}`;
 
+/** Host sampling has no system field: drop leading assistant turns, put the system text in the first user turn. */
+const withSystem = (system: string, ms: { role: 'user' | 'assistant'; content: string }[]) => {
+  const rest = ms.slice(ms.findIndex((m) => m.role === 'user'));
+  return rest.map((m, i) => (i ? m : { ...m, content: `${system}\n\n---\n${m.content}` }));
+};
 export const askPenguin = (apiKey: string | undefined, system: string, messages: { role: 'user' | 'assistant'; content: string }[]) =>
-  post(apiKey, { model: CHAT_MODEL, max_tokens: 600, system, messages: messages.slice(-12) }, 60000);
+  !apiKey && inClaude()
+    ? viaHost(withSystem(system, messages.slice(-12)), { modelTier: 'default' })
+    : post(apiKey, { model: CHAT_MODEL, max_tokens: 600, system, messages: messages.slice(-12) }, 60000);

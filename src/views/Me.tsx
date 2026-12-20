@@ -6,16 +6,17 @@ import { COLORS, actions, hashPin, useApp } from '../lib/store';
 import { LANGS, type Lang } from '../lib/money';
 import { THEMES, THEME_IDS, applyTheme, themeOf, type ThemeId } from '../lib/themes';
 import { useT } from '../lib/useT';
+import { hostCap, inClaude } from '../lib/claude';
 
 const LANG_LABEL: Record<Lang, string> = { id: '🇮🇩 Indonesia', en: '🇬🇧 English', zh: '🇨🇳 中文' };
 
 export default function Me() {
   const { g, profile, isParent, hasPin, theme } = useApp(), { t } = useT();
   const pick = (id: ThemeId) => applyTheme(id, true, () => flushSync(() => actions.editProfile(profile.id, { theme: id })));
-  const [pin, setPin] = useState(''), [msg, setMsg] = useState(''), [newKid, setNewKid] = useState(''), [key, setKey] = useState(g.apiKey ?? ''), file = useRef<HTMLInputElement>(null);
+  const [sure, setSure] = useState(false), [pin, setPin] = useState(''), [msg, setMsg] = useState(''), [newKid, setNewKid] = useState(''), [key, setKey] = useState(g.apiKey ?? ''), file = useRef<HTMLInputElement>(null);
   const unlock = () => { if (g.pin === hashPin(pin)) { actions.setParent(true); setMsg(''); } else setMsg(t('me.pinWrong')); setPin(''); };
   const setNewPin = () => { if (/^\d{4,8}$/.test(pin)) { actions.setG({ pin: hashPin(pin) }); actions.setParent(true); setMsg(''); } else setMsg(t('me.pinNew')); setPin(''); };
-  const download = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([actions.exportJSON()], { type: 'application/json' })); a.download = `finplan-kids-${new Date().toISOString().slice(0, 10)}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
+  const download = async () => { const name = `finplan-kids-${new Date().toISOString().slice(0, 10)}.json`, dl = await hostCap('downloads'); if (dl) { try { await dl.save({ filename: name, data: actions.exportJSON() }); } catch { /* declined */ } return; } const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([actions.exportJSON()], { type: 'application/json' })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
   const upload = async (f?: File) => { if (!f) return; try { actions.importJSON(await f.text()); setMsg(t('me.imported')); } catch { setMsg(t('me.importBad')); } };
   return (
     <div className="stack">
@@ -54,7 +55,7 @@ export default function Me() {
             {hasPin && <Button kind="ghost" onClick={() => actions.setParent(false)}>{t('me.lock')}</Button>}
             <div className="row"><input className="grow" type="password" inputMode="numeric" autoComplete="off" value={pin} placeholder={t('me.pinNew')} onChange={(e) => setPin(e.target.value)} /><Button onClick={setNewPin}>{hasPin ? t('me.pinChange') : t('me.pinSet')}</Button></div>
             {hasPin && <Button kind="ghost" onClick={() => actions.setG({ pin: undefined })}>{t('me.pinRemove')}</Button>}
-            <Field label={t('me.apiKey')}><input type="password" autoComplete="off" value={key} placeholder="sk-ant-…" onChange={(e) => setKey(e.target.value)} onBlur={() => actions.setG({ apiKey: key.trim() || undefined })} /></Field>
+            {!inClaude() && <Field label={t('me.apiKey')}><input type="password" autoComplete="off" value={key} placeholder="sk-ant-…" onChange={(e) => setKey(e.target.value)} onBlur={() => actions.setG({ apiKey: key.trim() || undefined })} /></Field>}
             <small className="muted">{t('me.apiHint')}</small>
           </>
         )}
@@ -65,7 +66,7 @@ export default function Me() {
         <div className="row"><Button onClick={download}>{t('me.export')}</Button>
           <Button kind="ghost" disabled={!isParent} onClick={() => file.current?.click()}>{t('me.import')}</Button></div>
         <input ref={file} type="file" hidden accept="application/json,.json" onChange={(e) => { void upload(e.target.files?.[0]); e.target.value = ''; }} />
-        {isParent && <Button kind="danger" onClick={() => { if (confirm(t('me.resetAsk'))) actions.reset(); }}>{t('me.reset')}</Button>}
+        {isParent && <Button kind="danger" onClick={() => { if (sure) actions.reset(); else { setSure(true); setTimeout(() => setSure(false), 5000); } }}>{sure ? t('me.resetAsk') : t('me.reset')}</Button>}
         <p className="muted">{t('me.about')}</p>
       </Card>
       <div className="center"><Mascot mood="happy" size={90} /></div>

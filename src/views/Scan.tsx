@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { fx } from '../lib/fx';
 import { Mascot } from '../components/Mascot';
 import { Button, Card, Chips, H } from '../components/ui';
-import { readWithClaude } from '../lib/claude';
+import { readWithClaude, canUseClaude } from '../lib/claude';
 import { flatPages } from '../lib/estatement';
 import { readFile } from '../lib/importer';
 import { draftToTxn, rowsFromLines, rowsFromSheet, rowsFromText, toDrafts, type Draft } from '../lib/scan';
@@ -48,9 +48,9 @@ export default function Scan() {
           </>
         ) : (
           <>
-            {mode === 'photo' && <p className="muted">🔒 {t('scan.photoNote')}{!g.apiKey && <><br /><b>{t('scan.needKey')}</b></>}{!isParent && ` ${t('common.parentOnly')}`}</p>}
+            {mode === 'photo' && <p className="muted">🔒 {t('scan.photoNote')}{!canUseClaude(g.apiKey) && <><br /><b>{t('scan.needKey')}</b></>}{!isParent && ` ${t('common.parentOnly')}`}</p>}
             <input ref={file} type="file" hidden multiple={mode === 'photo'} accept={mode === 'photo' ? 'image/*,application/pdf' : '.csv,.xlsx,.xls,.pdf,.txt'} onChange={(e) => { const f = [...(e.target.files || [])]; e.target.value = ''; void onFiles(f); }} />
-            <Button big disabled={busy || (mode === 'photo' && !g.apiKey)} onClick={() => file.current?.click()}>{busy ? t('scan.reading') : `📂 ${t('scan.pickFile')}`}</Button>
+            <Button big disabled={busy || (mode === 'photo' && !canUseClaude(g.apiKey))} onClick={() => file.current?.click()}>{busy ? t('scan.reading') : `📂 ${t('scan.pickFile')}`}</Button>
           </>
         )}
         {msg && <p className="err">{msg}</p>}
