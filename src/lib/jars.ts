@@ -7,13 +7,13 @@ export const splitValid = (s: Split) => splitTotal(s) === 100 && JARS.every((j) 
 
 export interface JarState { jar: JarId; budget: number; spent: number; left: number; level: number; over: boolean }
 
-/** Money in this month = allowance + extra income (chores, gifts…), shared out by the split; each expense comes out of its own jar. */
+/** Money in this month = allowance + extra income (chores, gifts…), shared out by the split; each expense comes out of its own jar. A `direct` money-in goes straight into its own jar. */
 export function jarStates(k: Pick<Kid, 'allowance' | 'split' | 'txns'>, month: string): JarState[] {
   const tx = k.txns.filter((t) => monthKey(t.date) === month);
-  const extra = tx.filter((t) => t.type === 'in').reduce((a, t) => a + t.amount, 0);
+  const extra = tx.filter((t) => t.type === 'in' && !t.direct).reduce((a, t) => a + t.amount, 0);
   const pool = k.allowance + extra;
   return JARS.map((jar) => {
-    const budget = Math.round((pool * k.split[jar]) / 100);
+    const budget = Math.round((pool * k.split[jar]) / 100) + tx.filter((t) => t.type === 'in' && t.direct && t.jar === jar).reduce((a, t) => a + t.amount, 0);
     const spent = tx.filter((t) => t.type === 'out' && t.jar === jar).reduce((a, t) => a + t.amount, 0);
     const left = budget - spent;
     return { jar, budget, spent, left, level: budget > 0 ? Math.max(0, Math.min(1, left / budget)) : 0, over: left < 0 };

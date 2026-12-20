@@ -8,11 +8,10 @@ import { NUM_LOC } from '../lib/money';
 import { fmtShort } from '../lib/format';
 import { actions, useApp } from '../lib/store';
 import { useT } from '../lib/useT';
-import type { Horizon, Macro, Trend } from '../lib/types';
+import { KIND_COLOR as BUCKET_COLOR, type Horizon, type Macro, type Trend } from '../lib/types';
 
 const TRENDS: Trend[] = ['rising', 'steady', 'falling'], HORIZONS: Horizon[] = ['short', 'medium', 'long'];
 const BUCKETS: (keyof Alloc)[] = ['cash', 'bonds', 'stocks'];
-const BUCKET_COLOR = { cash: '#5cc8ff', bonds: '#ffb454', stocks: '#7ddc8c' };
 
 export default function Advisor() {
   const { g, kid, isParent, profile } = useApp(), { t, lang, money, theme } = useT();

@@ -64,7 +64,7 @@ export default function Scan() {
               <input type="checkbox" checked={d.keep} aria-label={t('scan.keep')} onChange={(e) => upd(d.id, { keep: e.target.checked })} />
               <div className="grow"><b>{d.description || '—'}</b><small>{d.date}{d.dup ? ` · ${t('scan.dup')}` : ''}</small>
                 <div className="row sel">
-                  <select value={d.cat} onChange={(e) => upd(d.id, { cat: e.target.value as CatId })}>{(Object.keys(CATS) as CatId[]).map((c) => <option key={c} value={c}>{CATS[c]} {t('cat.' + c)}</option>)}</select>
+                  <select value={d.cat} onChange={(e) => upd(d.id, { cat: e.target.value as CatId })}>{(Object.keys(CATS) as CatId[]).filter((c) => c !== 'invest').map((c) => <option key={c} value={c}>{CATS[c]} {t('cat.' + c)}</option>)}</select>
                   {d.type === 'out' && <select value={d.jar} onChange={(e) => upd(d.id, { jar: e.target.value as JarId })}>{JARS.map((j) => <option key={j} value={j}>{JAR_EMOJI[j]} {t('jar.' + j)}</option>)}</select>}
                 </div>
               </div>

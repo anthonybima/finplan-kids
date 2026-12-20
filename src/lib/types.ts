@@ -4,15 +4,23 @@ export type JarId = 'spend' | 'save' | 'share' | 'invest';
 export const JARS: JarId[] = ['spend', 'save', 'share', 'invest'];
 export const JAR_EMOJI: Record<JarId, string> = { spend: '🛍️', save: '🐷', share: '💝', invest: '🌱' };
 export const JAR_COLOR: Record<JarId, string> = { spend: '#ffb454', save: '#5cc8ff', share: '#ff8fb1', invest: '#7ddc8c' };
-export const CATS = { snacks: '🍫', toys: '🧸', games: '🎮', books: '📚', transport: '🚌', gifts: '🎁', allowance: '💰', chores: '🧹', other: '✨' } as const;
+export const CATS = { snacks: '🍫', toys: '🧸', games: '🎮', books: '📚', transport: '🚌', gifts: '🎁', allowance: '💰', chores: '🧹', other: '✨', invest: '📈' } as const;
 export type CatId = keyof typeof CATS;
 export type Split = Record<JarId, number>;
-export interface Txn { id: string; date: string; amount: number; type: 'in' | 'out'; jar: JarId; cat: CatId; note: string }
+/** `direct`: an 'in' that goes straight into its own jar (e.g. taking money out of an investment into Save) instead of being shared by the split. */
+export interface Txn { id: string; date: string; amount: number; type: 'in' | 'out'; jar: JarId; cat: CatId; note: string; direct?: boolean }
+export type Kind = 'cash' | 'bonds' | 'stocks';
+export const KINDS: Kind[] = ['cash', 'bonds', 'stocks'];
+export interface Holding { id: string; name: string; kind: Kind; invested: number; value: number; updated: string; note: string }
+/** Saved per kid; the monthly allowance itself is `Kid.allowance`. */
+export interface ProjInputs { chores: number; gifts: number; raise: number; years: number; rates: Record<Kind, number> }
 export interface Goal { id: string; name: string; emoji: string; target: number; saved: number; done?: string }
 export type Trend = 'rising' | 'steady' | 'falling';
 export interface Macro { biRate: number; biTrend: Trend; inflation: number; growth: number; usdIdr: number; fed: string; fedTrend: Trend; asOf: string }
 export type Horizon = 'short' | 'medium' | 'long';
 /** Per-kid data. */
-export interface Kid { allowance: number; split: Split; txns: Txn[]; goals: Goal[]; horizon: Horizon; quiz: (number | null)[] }
+export interface Kid { allowance: number; split: Split; txns: Txn[]; goals: Goal[]; horizon: Horizon; quiz: (number | null)[]; holdings: Holding[]; proj: ProjInputs }
 export interface Profile { id: string; name: string; color: string; theme?: ThemeId }
 export interface Global { v: 1; lang: Lang; activeId: string; profiles: Profile[]; pin?: string; apiKey?: string; macro: Macro }
+export const KIND_COLOR: Record<Kind, string> = { cash: '#5cc8ff', bonds: '#ffb454', stocks: '#7ddc8c' };
+export const KIND_EMOJI: Record<Kind, string> = { cash: '🏦', bonds: '📜', stocks: '🏢' };

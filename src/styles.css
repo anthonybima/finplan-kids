@@ -187,3 +187,24 @@ html.theme-fade, html.theme-fade *, html.theme-fade *::before, html.theme-fade *
 @keyframes toast-in { 0% { transform: translate(-50%, -60px); opacity: 0; } 12%, 85% { transform: translate(-50%, 0); opacity: 1; } 100% { transform: translate(-50%, -40px); opacity: 0; } }
 .pk { display: flex; gap: var(--s1); align-items: center; justify-content: space-between; padding: 10px 12px; border-radius: 14px; background: var(--card-bg2); border: 1px solid var(--glass-line); }
 @media (prefers-reduced-motion: reduce) { .toast-bar, .lock, .lock .card { animation: none; } }
+
+/* ---- Money tab, Portfolio, Future ---- */
+.scan-big { display: grid; grid-template-columns: auto 1fr; column-gap: var(--s2); align-items: center; text-align: left; width: 100%; padding: var(--s2); min-height: 76px; } .scan-big span { font-size: 38px; grid-row: span 2; } .scan-big b { font-size: 19px; } .scan-big small { color: inherit; opacity: .9; }
+.filters { display: flex; flex-direction: column; gap: 2px; margin: var(--s1) 0; } .filters .sel { display: grid; grid-template-columns: 1fr 1fr; } .filters .sel select { min-height: 44px; }
+input[type=search] { margin-top: var(--s1); }
+.month-tot { gap: var(--s2); font-weight: 700; font-size: 13px; }
+.jchip { display: inline-block; border-radius: 999px; padding: 1px 8px; margin-right: 6px; font-size: 12px; font-weight: 700; color: var(--navy); }
+.txn-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--s1); border: 0; background: none; text-align: left; padding: 4px 0; min-height: 48px; border-radius: 12px; font: inherit; color: inherit; } .txn-main:disabled { cursor: default; opacity: .9; } .txn-main .grow { min-width: 0; } .txn-main b { overflow-wrap: anywhere; }
+.x.sure { color: #fff; background: #e5484d; opacity: 1; border-radius: 999px; font-size: 12px; font-weight: 800; padding: 6px 10px; min-width: 0; }
+.undo-bar { position: fixed; z-index: 96; left: 50%; transform: translateX(-50%); bottom: calc(92px + env(safe-area-inset-bottom)); display: flex; align-items: center; gap: var(--s2); padding: 10px 16px; border-radius: 999px; background: var(--navy); color: #fff; font-weight: 800; box-shadow: var(--shadow); animation: card-in .35s var(--spring) both; } .undo-bar button { border: 0; background: rgba(255,255,255,.2); color: #fff; border-radius: 999px; padding: 6px 14px; min-height: 40px; font-weight: 800; }
+.seg { position: relative; display: grid; grid-template-columns: repeat(var(--n), 1fr); padding: 5px; border-radius: 999px; background: var(--glass); border: 1px solid var(--glass-line); box-shadow: var(--shadow-sm); }
+.seg-ind { position: absolute; top: 5px; bottom: 5px; left: 5px; width: calc((100% - 10px) / var(--n)); border-radius: 999px; background: linear-gradient(135deg, var(--accent2), var(--accent2-dark)); box-shadow: 0 6px 14px rgba(var(--accent2-rgb),.35); transform: translateX(calc(var(--i) * 100%)); transition: transform .45s var(--spring); }
+.seg button { position: relative; z-index: 1; border: 0; background: none; min-height: 44px; border-radius: 999px; font-weight: 800; color: rgba(var(--ink-rgb),.7); } .seg button.on { color: #fff; }
+.mixrow { margin: var(--s1) 0; } .mixrow .bar { height: 10px; margin: 3px 0; }
+.holding { padding: var(--s1) 0; border-bottom: 1px solid rgba(var(--ink-rgb),.08); display: flex; flex-direction: column; gap: 4px; }
+input[type=range] { padding: 0; min-height: 36px; accent-color: var(--accent2); border: 0; background: none; box-shadow: none; }
+.ybars { display: flex; align-items: flex-end; gap: 6px; height: 190px; margin: var(--s1) 0; } .ycol { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 2px; } .ycol small { font-size: 10px; white-space: nowrap; }
+.ystack { width: 100%; max-width: 44px; display: flex; flex-direction: column-reverse; border-radius: 8px 8px 3px 3px; overflow: hidden; transition: height .6s var(--spring); min-height: 3px; } .ystack i { display: block; flex-basis: 0; min-height: 0; }
+.legend { gap: var(--s2); font-size: 13px; font-weight: 700; } .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 4px; vertical-align: -1px; }
+.tbl { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; } .tbl th, .tbl td { text-align: right; padding: 6px 4px; border-bottom: 1px solid rgba(var(--ink-rgb),.08); } .tbl th:first-child, .tbl td:first-child { text-align: left; }
+.eta { margin: 4px 0; }

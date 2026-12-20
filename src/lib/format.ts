@@ -70,3 +70,8 @@ export function fmtShort(iso: string, lang: Lang) {
   const d = new Date(iso + 'T00:00:00');
   return isNaN(d.getTime()) ? iso : d.toLocaleDateString(DATE_LOC[lang], { day: 'numeric', month: 'short', year: 'numeric' });
 }
+/** "December 2026" / "Desember 2026" from "2026-12". */
+export function fmtMonth(ym: string, lang: Lang) {
+  const d = new Date(ym + '-01T00:00:00');
+  return isNaN(d.getTime()) ? ym : d.toLocaleDateString(DATE_LOC[lang], { month: 'long', year: 'numeric' });
+}

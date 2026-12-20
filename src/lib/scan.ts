@@ -13,7 +13,7 @@ const RULES: [CatId, RegExp][] = [
   ['chores', /chores|bantu|membantu|upah|helping/],
   ['allowance', /uang saku|allowance|jajan dari|pocket money|transfer dari (ayah|ibu|papa|mama)|kiriman/],
 ];
-const JAR_OF: Record<CatId, JarId> = { snacks: 'spend', toys: 'spend', games: 'spend', books: 'spend', transport: 'spend', gifts: 'share', allowance: 'spend', chores: 'spend', other: 'spend' };
+const JAR_OF: Record<CatId, JarId> = { snacks: 'spend', toys: 'spend', games: 'spend', books: 'spend', transport: 'spend', gifts: 'share', allowance: 'spend', chores: 'spend', other: 'spend', invest: 'invest' };
 
 /** Guess jar + category from a description. Money in: Chores / Allowance. */
 export function guess(description: string, dir: 'in' | 'out'): { jar: JarId; cat: CatId } {

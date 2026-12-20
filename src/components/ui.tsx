@@ -26,6 +26,10 @@ export const Field = ({ label, children }: { label: string; children: ReactNode 
 export function Chips<T extends string | number>({ value, options, onChange }: { value: T; options: { v: T; label: ReactNode }[]; onChange: (v: T) => void }) {
   return <div className="chips">{options.map((o) => <button key={String(o.v)} type="button" aria-pressed={o.v === value} className={`chip ${o.v === value ? 'on' : ''}`} onClick={() => onChange(o.v)}>{o.label}</button>)}</div>;
 }
+/** Segmented control: 2–3 big side-by-side choices (sub-pages of a tab). */
+export function Seg<T extends string>({ value, options, onChange }: { value: T; options: { v: T; label: ReactNode }[]; onChange: (v: T) => void }) {
+  return <div className="seg" role="tablist" style={{ ['--n' as string]: options.length, ['--i' as string]: Math.max(0, options.findIndex((o) => o.v === value)) }}><i className="seg-ind" aria-hidden />{options.map((o) => <button key={o.v} type="button" role="tab" aria-selected={o.v === value} className={o.v === value ? 'on' : ''} onClick={() => onChange(o.v)}>{o.label}</button>)}</div>;
+}
 /** Money that counts up/down when it changes. */
 export function Money({ n, compact }: { n: number; compact?: boolean }) { const { money } = useT(), v = useCountUp(n); return <>{money(Math.round(v), compact)}</>; }
 export const Bar = ({ pct, color = 'var(--accent)' }: { pct: number; color?: string }) => <div className="bar"><i style={{ width: `${Math.round(Math.max(0, Math.min(1, pct)) * 100)}%`, background: color }} /></div>;
