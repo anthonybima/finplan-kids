@@ -1,5 +1,5 @@
 {
-  "domain": "kids.bimabearing.cloud",
+  "domain": "finplankids.bimabearing.cloud",
   "vps": 2149524,
   "type": "docker",
   "project": "finplan-kids",

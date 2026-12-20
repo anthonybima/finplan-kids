@@ -9,4 +9,4 @@ npm test
 npm run build:web  # dist-web/ for hosting
 ```
 
-Spec: docs/SPEC.md · Deploy: deploy/DEPLOY.md · Site: https://kids.bimabearing.cloud
+Spec: docs/SPEC.md · Deploy: deploy/DEPLOY.md · Site: https://finplankids.bimabearing.cloud

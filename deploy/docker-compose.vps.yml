@@ -1,7 +1,7 @@
 # FinPlan Kids on a VPS (Hostinger Docker manager): static site only, auto-updated from GitHub.
 #  - finplan-kids: stock caddy image; run.sh (from the `site` branch) downloads the latest build and serves it
 #                  on plain HTTP :80. No host ports are published: the main finplan Caddy (on network
-#                  finplan_default) terminates HTTPS for kids.bimabearing.cloud and reverse_proxies to finplan-kids:80.
+#                  finplan_default) terminates HTTPS for finplankids.bimabearing.cloud and reverse_proxies to finplan-kids:80.
 #                  Checks for a new build every 5 minutes.
 services:
   finplan-kids:
