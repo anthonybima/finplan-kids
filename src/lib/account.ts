@@ -102,7 +102,7 @@ export async function signUp(email: string, password: string) {
 export async function signInWithPasskey() { const email = await assertPasskey(); const me = await api('GET', '/api/me'); await enter(email, me.passkeys, false); }
 export function declineBio() { try { localStorage.setItem('fpk:bioNo:' + A.email, '1'); } catch { /* */ } upd({ bioPrompt: false }); }
 export async function acceptBio() { upd({ bioPrompt: false }); try { await addPasskey(); } catch { toast(say('bio.failed')); } }
-function leave() { stopSync(); stopLockWatch(); wipeLocal(); upd({ status: 'out', email: '', locked: false, ready: false, passkeys: 0, offer: false, bioPrompt: false }); }
+function leave() { stopSync(); stopLockWatch(); wipeLocal(); setPending(false); upd({ status: 'out', email: '', locked: false, ready: false, passkeys: 0, offer: false, bioPrompt: false }); }
 export async function signOut() { try { await api('POST', '/api/logout', {}); } catch { /* cookie expires anyway */ } leave(); }
 export async function signOutEverywhere() { try { await api('POST', '/api/logout-all', {}); } catch { /* */ } leave(); }
 export async function changePassword(oldPw: string, newPw: string) { await api('POST', '/api/password', { key: await deriveKey(A.email, oldPw), newKey: await deriveKey(A.email, newPw) }); }
@@ -113,12 +113,22 @@ export async function verifyBiometric(): Promise<boolean> {
 }
 
 /* ------------------------------------------------------------------ data sync (server = source of truth) */
+/** Unsynced edits survive an expired session: remember the account + base revision until the server has them. */
+const PENDING = 'fpk:pending';
+const setPending = (on: boolean) => { try { on ? localStorage.setItem(PENDING, JSON.stringify({ email: A.email, rev })) : localStorage.removeItem(PENDING); } catch { /* */ } };
+const getPending = (email: string): number | null => { try { const p = JSON.parse(localStorage.getItem(PENDING) || 'null'); return p && p.email === email ? p.rev : null; } catch { return null; } };
 let rev = 0, timer: ReturnType<typeof setTimeout> | undefined, saving = false, dirty = false, suppress = false, unsub: (() => void) | undefined, onVis: (() => void) | undefined;
 function pushRemote(text: string) { suppress = true; try { applyRemote(text); } finally { suppress = false; } }
 async function loadAccountData(email: string) {
   let owner = localOwner();
   if (owner && owner !== email) { wipeLocal(); owner = null; } // someone else's cache
   const d = await api<{ json: string | null; rev: number }>('GET', '/api/data');
+  const base = owner === email ? getPending(email) : null;
+  if (d.json && base !== null) { // edits made before the session expired
+    if (base === d.rev) { rev = d.rev; setLocalOwner(email); upd({ ready: true }); startSync(); dirty = true; await flush(); return; }
+    try { localStorage.setItem('fpk:v1:conflict', serialize()); } catch { /* */ } // changed elsewhere meanwhile: server wins, keep a copy
+    setPending(false);
+  }
   if (d.json) {
     if (!owner && hasLocalData()) { try { localStorage.setItem('fpk:v1:preAccount', serialize()); } catch { /* */ } } // never lose pre-account data
     pushRemote(d.json); rev = d.rev; setLocalOwner(email); upd({ ready: true }); startSync(); return;
@@ -134,7 +144,7 @@ async function firstPush(email: string) {
 export async function resolveOffer(move: boolean) { if (!move) wipeLocal(); await firstPush(A.email); }
 function startSync() {
   stopSync(); dirty = false;
-  unsub = subscribeStore(() => { if (suppress) return; dirty = true; clearTimeout(timer); timer = setTimeout(flush, 1000); });
+  unsub = subscribeStore(() => { if (suppress) return; dirty = true; setPending(true); clearTimeout(timer); timer = setTimeout(flush, 1000); });
   onVis = () => { if (document.visibilityState === 'visible') { if (dirty || saving) flush(); else void pull(true); } else if (dirty) void flush(); };
   document.addEventListener('visibilitychange', onVis);
 }
@@ -150,10 +160,10 @@ async function flush() {
   if (A.status !== 'in' || !A.ready || !dirty) return;
   if (saving) { clearTimeout(timer); timer = setTimeout(flush, 500); return; }
   saving = true; dirty = false;
-  try { rev = (await api<{ rev: number }>('PUT', '/api/data', { json: serialize(), rev })).rev; }
+  try { rev = (await api<{ rev: number }>('PUT', '/api/data', { json: serialize(), rev })).rev; if (!dirty) setPending(false); }
   catch (e) {
-    if (e instanceof ApiError && e.status === 409) { dirty = false; saving = false; await pull(false, true); }
-    else if (e instanceof ApiError && e.status === 401) { upd({ status: 'out' }); }
+    if (e instanceof ApiError && e.status === 409) { dirty = false; saving = false; setPending(false); await pull(false, true); }
+    else if (e instanceof ApiError && e.status === 401) { dirty = true; upd({ status: 'out' }); } // pending marker stays: pushed after the next sign-in
     else { dirty = true; toast(say('sync.fail')); clearTimeout(timer); timer = setTimeout(flush, 5000); }
   } finally { saving = false; }
 }
