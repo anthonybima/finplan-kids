@@ -1,0 +1,74 @@
+import { useSyncExternalStore } from 'react';
+import { DEFAULT_SPLIT } from './jars';
+import { SEED_MACRO } from './advisor';
+import { today } from './format';
+import type { Global, Kid, Profile } from './types';
+
+const GK = 'fpk:v1:global', KK = (id: string) => `fpk:v1:kid:${id}`;
+export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+export const COLORS = ['#5cc8ff', '#ffb454', '#ff8fb1', '#7ddc8c', '#b79cff', '#ffd84d'];
+
+export const newKid = (): Kid => ({ allowance: 100000, split: { ...DEFAULT_SPLIT }, txns: [], goals: [], horizon: 'medium', quiz: [null, null, null] });
+const newProfile = (name: string, i = 0): Profile => ({ id: uid(), name, color: COLORS[i % COLORS.length] });
+function fresh(): State {
+  const p = newProfile('Friend');
+  return { g: { v: 1, lang: navigator.language?.startsWith('en') ? 'en' : 'id', activeId: p.id, profiles: [p], macro: { ...SEED_MACRO } }, kids: { [p.id]: newKid() }, parent: false };
+}
+interface State { g: Global; kids: Record<string, Kid>; parent: boolean }
+
+function load(): State {
+  try {
+    const g = JSON.parse(localStorage.getItem(GK) || 'null') as Global | null;
+    if (g?.v === 1 && g.profiles?.length) {
+      const kids: Record<string, Kid> = {};
+      for (const p of g.profiles) kids[p.id] = { ...newKid(), ...JSON.parse(localStorage.getItem(KK(p.id)) || '{}') };
+      if (!g.profiles.some((p) => p.id === g.activeId)) g.activeId = g.profiles[0].id;
+      return { g, kids, parent: false };
+    }
+  } catch { /* fall through to a fresh start */ }
+  return fresh();
+}
+
+let state: State = load();
+const subs = new Set<() => void>();
+const save = (prev: State) => {
+  try {
+    if (prev.g !== state.g) localStorage.setItem(GK, JSON.stringify(state.g));
+    for (const id of Object.keys(state.kids)) if (prev.kids[id] !== state.kids[id] || !localStorage.getItem(KK(id))) localStorage.setItem(KK(id), JSON.stringify(state.kids[id]));
+    for (const id of Object.keys(prev.kids)) if (!state.kids[id]) localStorage.removeItem(KK(id));
+  } catch { /* storage full or blocked: keep working in memory */ }
+};
+function set(fn: (s: State) => State) { const prev = state; state = fn(prev); save(prev); subs.forEach((f) => f()); }
+export const getState = () => state;
+export const useStore = () => useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f); }; }, () => state);
+
+/** Soft parent lock (not real security: it keeps little hands off the settings). */
+export const hashPin = (pin: string) => { let h = 5381; for (const c of 'fpk:' + pin) h = ((h * 33) ^ c.charCodeAt(0)) >>> 0; return h.toString(36); };
+
+export const actions = {
+  setG: (p: Partial<Global>) => set((s) => ({ ...s, g: { ...s.g, ...p } })),
+  setKid: (fn: (k: Kid) => Kid, id?: string) => set((s) => { const i = id ?? s.g.activeId; return { ...s, kids: { ...s.kids, [i]: fn(s.kids[i]) } }; }),
+  setParent: (parent: boolean) => set((s) => ({ ...s, parent })),
+  addProfile: (name: string) => set((s) => { const p = newProfile(name || 'Kid', s.g.profiles.length); return { ...s, g: { ...s.g, profiles: [...s.g.profiles, p], activeId: p.id }, kids: { ...s.kids, [p.id]: newKid() } }; }),
+  editProfile: (id: string, patch: Partial<Profile>) => set((s) => ({ ...s, g: { ...s.g, profiles: s.g.profiles.map((p) => (p.id === id ? { ...p, ...patch } : p)) } })),
+  removeProfile: (id: string) => set((s) => {
+    if (s.g.profiles.length < 2) return s;
+    const profiles = s.g.profiles.filter((p) => p.id !== id), kids = { ...s.kids }; delete kids[id];
+    return { ...s, g: { ...s.g, profiles, activeId: s.g.activeId === id ? profiles[0].id : s.g.activeId }, kids };
+  }),
+  reset: () => set(() => fresh()),
+  /** Backup = everything except the API key and PIN. */
+  exportJSON: () => JSON.stringify({ app: 'finplan-kids', at: today(), g: { ...state.g, apiKey: undefined, pin: undefined }, kids: state.kids }, null, 1),
+  importJSON: (text: string) => {
+    const j = JSON.parse(text);
+    if (j?.app !== 'finplan-kids' || !j.g?.profiles?.length || !j.kids) throw new Error('bad backup');
+    set((s) => ({ ...s, g: { ...j.g, v: 1, pin: s.g.pin, apiKey: s.g.apiKey, activeId: j.g.profiles.some((p: Profile) => p.id === j.g.activeId) ? j.g.activeId : j.g.profiles[0].id }, kids: Object.fromEntries(j.g.profiles.map((p: Profile) => [p.id, { ...newKid(), ...j.kids[p.id] }])) }));
+  },
+};
+
+/** Convenience: the active profile + kid + whether parent tools are open (no PIN set = always open). */
+export function useApp() {
+  const s = useStore();
+  const profile = s.g.profiles.find((p) => p.id === s.g.activeId)!;
+  return { g: s.g, lang: s.g.lang, profile, kid: s.kids[profile.id], isParent: !s.g.pin || s.parent, hasPin: !!s.g.pin };
+}

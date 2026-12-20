@@ -1,0 +1,33 @@
+# Push to main → build FinPlan Kids and publish the static site to the `site` branch.
+# The VPS (stock caddy image, deploy/docker-compose.vps.yml) checks that branch every 5 minutes
+# and swaps in new builds — no registry, no server files, no docker image.
+name: Build & publish
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  site:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build
+        run: npm install --no-audit --no-fund && npm run build:web
+      - name: Publish to the site branch
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p /tmp/site/www
+          cp -r dist-web/. /tmp/site/www/
+          cp deploy/Caddyfile.docker /tmp/site/Caddyfile
+          cp deploy/run.sh /tmp/site/run.sh
+          cd /tmp/site
+          git init -q -b site
+          git add -A
+          git -c user.name=finplan-kids-bot -c user.email=finplan-kids-bot@users.noreply.github.com commit -qm "site build ${GITHUB_SHA}"
+          git push -f "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" site

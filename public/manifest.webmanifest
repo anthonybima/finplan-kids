@@ -1,0 +1,9 @@
+{
+  "name": "FinPlan Kids – Penguin Money Buddy",
+  "short_name": "FinPlan Kids",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#cfeeff",
+  "theme_color": "#5cc8ff",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}

@@ -1,0 +1,32 @@
+{
+  "name": "finplan-kids",
+  "productName": "FinPlan Kids",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Penguin money buddy: budget jars, statement scan and an educational money advisor for kids",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "build:web": "tsc --noEmit && vite build --mode web && node scripts-gen-headers.cjs dist-web",
+    "preview": "vite preview",
+    "test": "tsx --test tests/*.test.ts"
+  },
+  "dependencies": {
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "papaparse": "^5.7.0",
+    "xlsx": "0.18.5",
+    "pdfjs-dist": "^6.5.438"
+  },
+  "devDependencies": {
+    "vite": "^5.4.21",
+    "@vitejs/plugin-react": "^4.7.0",
+    "typescript": "^5.6.0",
+    "tsx": "^4.19.0",
+    "@types/node": "^22.0.0",
+    "@types/react": "^18.3.31",
+    "@types/react-dom": "^18.3.7",
+    "@types/papaparse": "^5.5.2"
+  }
+}
