@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { fx } from '../lib/fx';
 import { Penguin } from '../components/Penguin';
 import { Button, Card, Chips, H } from '../components/ui';
 import { readWithClaude } from '../lib/claude';
@@ -34,7 +35,7 @@ export default function Scan() {
   });
   const upd = (id: string, p: Partial<Draft>) => setDrafts((d) => d && d.map((x) => (x.id === id ? { ...x, ...p } : x)));
   const keep = drafts?.filter((d) => d.keep) ?? [];
-  const save = () => { actions.setKid((k) => ({ ...k, txns: [...keep.map(draftToTxn), ...k.txns] })); setSaved(t('scan.saved', { n: keep.length })); setDrafts(null); setInfo(''); };
+  const save = () => { actions.setKid((k) => ({ ...k, txns: [...keep.map(draftToTxn), ...k.txns] })); setSaved(t('scan.saved', { n: keep.length })); fx('celebrate'); setDrafts(null); setInfo(''); };
   return (
     <div className="stack">
       <Card>

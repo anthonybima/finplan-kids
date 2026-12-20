@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useFx, type FxKind } from '../lib/fx';
+import { Penguin } from './Penguin';
 const COLORS = ['#ff5d8f', '#ffb454', '#5cc8ff', '#7ddc8c', '#b79cff', '#ffd84d'];
 
 /** Confetti burst; calls onDone after ~3s. Hidden for prefers-reduced-motion (CSS). */
@@ -18,5 +20,14 @@ export function Snow() {
 export function FishPile({ n, label }: { n: number; label: string }) {
   const [shown, setShown] = useState(0);
   useEffect(() => { setShown(0); const t = setInterval(() => setShown((s) => (s >= n ? s : s + 1)), 70); return () => clearInterval(t); }, [n]);
-  return <div className="fish-pile" aria-label={label}>{Array.from({ length: shown }, (_, i) => <span key={i} className="fish" style={{ animationDelay: `${(i % 5) * 0.05}s` }}>🐟</span>)}</div>;
+  return <div className="fish-pile" aria-label={label}>{Array.from({ length: shown }, (_, i) => <span key={i} className="fish">🐟</span>)}</div>;
+}
+
+/** Global celebrate / worry moment: Pip pops up (confetti when celebrating, shake when worried). Mount once. */
+export function FxHost() {
+  const [ev, setEv] = useState<{ k: FxKind; n: number } | null>(null);
+  useFx((k) => setEv((e) => ({ k, n: (e?.n ?? 0) + 1 })));
+  useEffect(() => { if (!ev) return; const t = setTimeout(() => setEv(null), ev.k === 'celebrate' ? 3200 : 2200); return () => clearTimeout(t); }, [ev]);
+  if (!ev) return null;
+  return <>{ev.k === 'celebrate' && <Confetti key={'c' + ev.n} />}<div key={ev.n} className={`pip-toast ${ev.k}`} aria-hidden><Penguin mood={ev.k === 'celebrate' ? 'celebrate' : 'worried'} size={96} tappable={false} /></div></>;
 }

@@ -1,20 +1,24 @@
 import { useState } from 'react';
 import { Button, Chips, Field, Modal, NumInput } from './ui';
-import { actions, uid } from '../lib/store';
+import { actions, uid, useApp } from '../lib/store';
+import { fx } from '../lib/fx';
+import { anyOver, jarStates } from '../lib/jars';
 import { useT } from '../lib/useT';
-import { today } from '../lib/format';
+import { monthKey, today } from '../lib/format';
 import { guess } from '../lib/scan';
 import { CATS, JARS, JAR_EMOJI, type CatId, type JarId } from '../lib/types';
 
 /** Add money in / out. Money out comes from a jar; money in is shared into the jars by the split. */
 export function TxnModal({ jar: j0, onClose }: { jar?: JarId; onClose: () => void }) {
-  const { t } = useT();
+  const { t } = useT(), { kid } = useApp();
   const [type, setType] = useState<'in' | 'out'>('out'), [amount, setAmount] = useState(0), [jar, setJar] = useState<JarId>(j0 ?? 'spend');
   const [cat, setCat] = useState<CatId>('snacks'), [note, setNote] = useState(''), [date, setDate] = useState(today()), [err, setErr] = useState(false);
   const pickType = (v: 'in' | 'out') => { setType(v); setCat(v === 'in' ? 'allowance' : 'snacks'); };
   const submit = () => {
     if (!(amount > 0)) return setErr(true);
-    actions.setKid((k) => ({ ...k, txns: [{ id: uid(), date, amount, type, jar: type === 'in' ? 'spend' : jar, cat, note: note.trim() }, ...k.txns] }));
+    const txn = { id: uid(), date, amount, type, jar: type === 'in' ? 'spend' as const : jar, cat, note: note.trim() };
+    actions.setKid((k) => ({ ...k, txns: [txn, ...k.txns] }));
+    fx(type === 'out' && anyOver(jarStates({ ...kid, txns: [txn, ...kid.txns] }, monthKey(date))) ? 'worry' : 'celebrate');
     onClose();
   };
   const cats = (Object.keys(CATS) as CatId[]).filter((c) => (type === 'in' ? c === 'allowance' || c === 'chores' || c === 'gifts' || c === 'other' : c !== 'allowance' && c !== 'chores'));

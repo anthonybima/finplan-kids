@@ -1,6 +1,6 @@
 import { Penguin, type Mood } from '../components/Penguin';
 import { Jar } from '../components/Jar';
-import { Bar, Card, H } from '../components/ui';
+import { Bar, Card, H, Money } from '../components/ui';
 import { anyOver, goalPct, jarStates, totalMoney } from '../lib/jars';
 import { monthKey, today } from '../lib/format';
 import { useApp } from '../lib/store';
@@ -22,7 +22,7 @@ export default function Home({ go }: { go: (tab: string) => void }) {
           <h1>{t('home.hi', { name: profile.name })}</h1>
           <p className="muted">{over ? t('home.moodOver') : recent ? t('home.moodGoal') : t('home.moodOk')}</p>
           <div className="label">{t('home.total')}</div>
-          <div className="big-money">{money(totalMoney(js, kid.goals))}</div>
+          <div className="big-money"><Money n={totalMoney(js, kid.goals)} /></div>
         </div>
       </Card>
       <Card onClick={() => go('jars')} className="tap">
@@ -31,7 +31,7 @@ export default function Home({ go }: { go: (tab: string) => void }) {
           {js.map((j) => (
             <div key={j.jar} className="mini-jar">
               <Jar level={j.level} color={JAR_COLOR[j.jar]} emoji={JAR_EMOJI[j.jar]} over={j.over} size={62} />
-              <b>{t('jar.' + j.jar)}</b><small className={j.over ? 'bad' : ''}>{money(j.left, true)}</small>
+              <b>{t('jar.' + j.jar)}</b><small className={j.over ? 'bad' : ''}><Money n={j.left} compact /></small>
             </div>
           ))}
         </div>

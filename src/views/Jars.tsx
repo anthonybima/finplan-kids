@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { Jar } from '../components/Jar';
-import { Confetti } from '../components/Fx';
+import { fx } from '../lib/fx';
 import { TxnModal } from '../components/TxnModal';
-import { Bar, Button, Card, Chips, Field, H, Modal, NumInput } from '../components/ui';
+import { Bar, Button, Money, Card, Chips, Field, H, Modal, NumInput } from '../components/ui';
 import { addToGoal, goalPct, jarStates, splitTotal, splitValid, weeklySaving, weeksToGo } from '../lib/jars';
 import { monthKey, today } from '../lib/format';
 import { actions, uid, useApp } from '../lib/store';
@@ -14,13 +14,12 @@ const GOAL_EMOJI = ['🎮', '🚲', '🧸', '📚', '🎧', '⚽', '🎨', '✈�
 export default function Jars() {
   const { kid, isParent } = useApp(), { t, money } = useT();
   const [adding, setAdding] = useState<JarId | 'any' | null>(null), [openJar, setOpenJar] = useState<JarId | null>(null);
-  const [goalModal, setGoalModal] = useState(false), [fund, setFund] = useState<string | null>(null), [party, setParty] = useState(false);
+  const [goalModal, setGoalModal] = useState(false), [fund, setFund] = useState<string | null>(null);
   const month = monthKey(today()), js = jarStates(kid, month), weekly = weeklySaving(js);
   const setSplit = (j: JarId, v: number) => actions.setKid((k) => ({ ...k, split: { ...k.split, [j]: Math.max(0, Math.min(100, v)) } }));
   const list = kid.txns.filter((x) => monthKey(x.date) === month && (!openJar || (x.type === 'out' && x.jar === openJar)));
   return (
     <div className="stack">
-      {party && <Confetti onDone={() => setParty(false)} />}
       <Card>
         <div className="row between"><H>{t('jars.title')}</H><Button onClick={() => setAdding('any')}>＋ {t('common.add')}</Button></div>
         <div className="jar-grid">
@@ -29,7 +28,7 @@ export default function Jars() {
               <Jar level={j.level} color={JAR_COLOR[j.jar]} emoji={JAR_EMOJI[j.jar]} over={j.over} />
               <b>{t('jar.' + j.jar)} · {kid.split[j.jar]}%</b>
               <small>{t('jar.' + j.jar + '.d')}</small>
-              <span className={j.over ? 'bad' : 'good'}>{j.over ? `${t('jars.over')} ${money(-j.left, true)}` : `${money(j.left, true)} ${t('jars.left')}`}</span>
+              <span className={j.over ? 'bad' : 'good'}>{j.over ? <>{t('jars.over')} <Money n={-j.left} compact /></> : <><Money n={j.left} compact /> {t('jars.left')}</>}</span>
             </button>
           ))}
         </div>
@@ -62,7 +61,7 @@ export default function Jars() {
           return (
             <div key={g.id} className="goal">
               <div className="row between"><b>{g.emoji} {g.name}</b><button className="x" aria-label={t('common.delete')} onClick={() => actions.setKid((k) => ({ ...k, goals: k.goals.filter((y) => y.id !== g.id) }))}>✕</button></div>
-              <Bar pct={goalPct(g)} color={g.done ? '#7ddc8c' : '#ff9a2e'} />
+              <Bar pct={goalPct(g)} color={g.done ? '#2FBF8F' : '#FF8A3D'} />
               <div className="row between"><small>{t('goal.of', { a: money(g.saved), b: money(g.target) })}</small><small>{g.done ? t('goal.reached') : w == null ? t('goal.weeksNone') : t('goal.weeks', { n: w })}</small></div>
               {!g.done && <Button kind="ghost" onClick={() => setFund(g.id)}>＋ {t('goal.addMoney')}</Button>}
             </div>
@@ -71,7 +70,7 @@ export default function Jars() {
       </Card>
       {adding && <TxnModal jar={adding === 'any' ? undefined : adding} onClose={() => setAdding(null)} />}
       {goalModal && <GoalModal onClose={() => setGoalModal(false)} />}
-      {fund && <FundModal id={fund} onClose={(reached) => { setFund(null); if (reached) setParty(true); }} />}
+      {fund && <FundModal id={fund} onClose={(reached) => { setFund(null); if (reached) fx('celebrate'); }} />}
     </div>
   );
 }
