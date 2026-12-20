@@ -42,6 +42,26 @@ const save = (prev: State) => {
 };
 function set(fn: (s: State) => State) { const prev = state; state = fn(prev); save(prev); subs.forEach((f) => f()); }
 export const getState = () => state;
+export const subscribeStore = (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; };
+
+/* ---- account sync helpers (see account.ts): the server copy is the truth, localStorage is a cache */
+const OWNER = 'fpk:v1:owner';
+export const hasLocalData = () => { try { return !!localStorage.getItem(GK); } catch { return false; } };
+export const localOwner = () => { try { return localStorage.getItem(OWNER); } catch { return null; } };
+export const setLocalOwner = (email: string | null) => { try { if (email) localStorage.setItem(OWNER, email); else localStorage.removeItem(OWNER); } catch { /* blocked */ } };
+/** What goes to the server: everything except the Claude API key (stays on this device). */
+export const serialize = () => JSON.stringify({ app: 'finplan-kids', g: { ...state.g, apiKey: undefined }, kids: state.kids });
+/** Replace the whole state with a server copy (keeps this device's API key). */
+export function applyRemote(text: string) {
+  const j = JSON.parse(text);
+  if (j?.app !== 'finplan-kids' || !j.g?.profiles?.length || !j.kids) throw new Error('bad data');
+  set((s) => ({ g: { ...j.g, v: 1, apiKey: s.g.apiKey, activeId: j.g.profiles.some((p: Profile) => p.id === j.g.activeId) ? j.g.activeId : j.g.profiles[0].id }, kids: Object.fromEntries(j.g.profiles.map((p: Profile) => [p.id, { ...newKid(), ...j.kids[p.id] }])), parent: false }));
+}
+/** Forget everything on this device (sign-out on a shared device). */
+export function wipeLocal() {
+  try { for (const k of Object.keys(localStorage)) if (k.startsWith('fpk:')) localStorage.removeItem(k); } catch { /* blocked */ }
+  state = fresh(); subs.forEach((f) => f());
+}
 export const useStore = () => useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f); }; }, () => state);
 
 /** Soft parent lock (not real security: it keeps little hands off the settings). */

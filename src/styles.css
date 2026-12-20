@@ -163,3 +163,27 @@ html.theme-fade, html.theme-fade *, html.theme-fade *::before, html.theme-fade *
 @keyframes slide { to { transform: translateX(50px); } } @keyframes fall { to { transform: translateY(105vh) translateX(30px); } } @keyframes confetti { to { transform: translateY(105vh) rotate(720deg); } }
 @keyframes drop { from { transform: translateY(-40px) scale(.5); opacity: 0; } to { transform: none; opacity: 1; } } @keyframes rise { from { transform: translateY(60px); opacity: 0; } } @keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } .particles, .confetti, .aurora, .ripple, .sparks { display: none; } .pressed { transform: none; } .coin { opacity: 0; } }
+
+/* ---- accounts: sign-in, lock screen, security card, toast */
+.auth { min-height: 100vh; display: grid; place-items: center; padding: var(--s2); position: relative; }
+.auth-card { width: min(440px, 100%); position: relative; z-index: 1; text-align: center; }
+.auth-card .pip-wrap { margin: 0 auto var(--s1); }
+.auth-card form { text-align: left; }
+.auth-card h1 { margin-bottom: 4px; }
+.auth-sw { display: flex; justify-content: center; margin-bottom: var(--s1); }
+.auth-link { all: unset; cursor: pointer; font-weight: 800; color: var(--accent2-dark); text-decoration: underline; text-underline-offset: 3px; padding: 6px; }
+.pw-wrap { position: relative; } .pw-wrap input { padding-right: 52px; }
+.pw-eye { all: unset; position: absolute; right: 6px; top: 6px; width: 40px; height: 36px; display: grid; place-items: center; cursor: pointer; border-radius: 12px; font-size: 18px; }
+.rules { list-style: none; padding: 0; margin: 6px 0 0; display: grid; gap: 4px; font-size: 13px; font-weight: 700; }
+.rules li { display: flex; gap: 8px; align-items: center; opacity: .7; transition: opacity .2s, color .2s; }
+.rules li i { font-style: normal; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; background: rgba(var(--ink-rgb),.1); transition: background .25s, transform .4s var(--spring); }
+.rules li.ok { opacity: 1; color: var(--green); } .rules li.ok i { background: var(--green); color: #fff; transform: scale(1.15); }
+.meter { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 8px; } .meter i { height: 8px; border-radius: 99px; background: rgba(var(--ink-rgb),.12); transition: background .3s, transform .4s var(--spring); }
+.meter i.on { background: var(--accent2); transform: scaleY(1.25); } .meter[data-s="1"] i.on { background: #ffb454; }
+.auth-note { font-size: 13px; font-weight: 700; margin-top: var(--s1); padding: 10px 12px; border-radius: 14px; background: rgba(var(--accent2-rgb),.12); text-align: left; animation: fade .3s ease-out; }
+.lock { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: var(--s2); background: rgba(var(--ink-rgb),.35); backdrop-filter: blur(22px) saturate(1.2); -webkit-backdrop-filter: blur(22px) saturate(1.2); animation: fade .25s ease-out; }
+.lock .card { width: min(380px, 100%); text-align: center; animation: card-in .5s var(--spring) both; }
+.toast-bar { position: fixed; z-index: 95; left: 50%; top: calc(12px + env(safe-area-inset-top)); transform: translateX(-50%); max-width: calc(100vw - 32px); padding: 10px 16px; border-radius: 999px; font-weight: 800; background: var(--navy); color: #fff; box-shadow: var(--shadow); animation: toast-in 3.2s var(--spring) both; pointer-events: none; }
+@keyframes toast-in { 0% { transform: translate(-50%, -60px); opacity: 0; } 12%, 85% { transform: translate(-50%, 0); opacity: 1; } 100% { transform: translate(-50%, -40px); opacity: 0; } }
+.pk { display: flex; gap: var(--s1); align-items: center; justify-content: space-between; padding: 10px 12px; border-radius: 14px; background: var(--card-bg2); border: 1px solid var(--glass-line); }
+@media (prefers-reduced-motion: reduce) { .toast-bar, .lock, .lock .card { animation: none; } }

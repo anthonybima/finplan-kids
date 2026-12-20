@@ -7,11 +7,13 @@ import { LANGS, type Lang } from '../lib/money';
 import { THEMES, THEME_IDS, applyTheme, themeOf, type ThemeId } from '../lib/themes';
 import { useT } from '../lib/useT';
 import { hostCap, inClaude } from '../lib/claude';
+import { useAccount, verifyBiometric } from '../lib/account';
+import Security from './Security';
 
 const LANG_LABEL: Record<Lang, string> = { id: '🇮🇩 Indonesia', en: '🇬🇧 English', zh: '🇨🇳 中文' };
 
 export default function Me() {
-  const { g, profile, isParent, hasPin, theme } = useApp(), { t } = useT();
+  const { g, profile, isParent, hasPin, theme } = useApp(), { t } = useT(), acct = useAccount();
   const pick = (id: ThemeId) => applyTheme(id, true, () => flushSync(() => actions.editProfile(profile.id, { theme: id })));
   const [sure, setSure] = useState(false), [pin, setPin] = useState(''), [msg, setMsg] = useState(''), [newKid, setNewKid] = useState(''), [key, setKey] = useState(g.apiKey ?? ''), file = useRef<HTMLInputElement>(null);
   const unlock = () => { if (g.pin === hashPin(pin)) { actions.setParent(true); setMsg(''); } else setMsg(t('me.pinWrong')); setPin(''); };
@@ -50,6 +52,7 @@ export default function Me() {
       <Card>
         <div className="row between"><H>🔒 {t('me.parent')}</H><b>{isParent ? t('me.unlocked') : t('me.locked')}</b></div>
         {!isParent && <div className="row"><input className="grow" type="password" inputMode="numeric" autoComplete="off" value={pin} placeholder={t('me.pinEnter')} onChange={(e) => setPin(e.target.value)} /><Button onClick={unlock}>{t('me.unlock')}</Button></div>}
+        {!isParent && acct.status === 'in' && acct.passkeys > 0 && acct.bioSupported && <Button kind="ghost" onClick={async () => { if (await verifyBiometric()) { actions.setParent(true); setMsg(''); } else setMsg(t('bio.signinFailed')); }}>🫆 {t('me.parentBio')}</Button>}
         {isParent && (
           <>
             {hasPin && <Button kind="ghost" onClick={() => actions.setParent(false)}>{t('me.lock')}</Button>}
@@ -61,6 +64,7 @@ export default function Me() {
         )}
         {msg && <p className="err">{msg}</p>}
       </Card>
+      {acct.status === 'in' && isParent && <Security />}
       <Card>
         <H>💾 {t('me.backup')}</H>
         <div className="row"><Button onClick={download}>{t('me.export')}</Button>

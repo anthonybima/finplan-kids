@@ -1,15 +1,33 @@
-# FinPlan Kids on a VPS (Hostinger Docker manager): static site only, auto-updated from GitHub.
-#  - finplan-kids: stock caddy image; run.sh (from the `site` branch) downloads the latest build and serves it
-#                  on plain HTTP :80. No host ports are published: the main finplan Caddy (on network
-#                  finplan_default) terminates HTTPS for finplankids.bimabearing.cloud and reverse_proxies to finplan-kids:80.
-#                  Checks for a new build every 5 minutes.
+# FinPlan Kids on a VPS (Hostinger Docker manager), auto-updated from GitHub (no registry, no images to build).
+#  - finplan-kids:     stock caddy image; run.sh (from the `site` branch) downloads the latest build and serves it on plain HTTP :80,
+#                      and proxies /api/* to finplan-kids-api. No host ports are published: the main finplan Caddy (network
+#                      finplan_default) terminates HTTPS for finplankids.bimabearing.cloud and reverse_proxies to finplan-kids:80.
+#  - finplan-kids-api: stock node:22-alpine; api-run.mjs (from the `site` branch) downloads server.mjs, runs it and restarts on
+#                      updates. Accounts, passkeys and data live in the finplan_kids_data volume (daily backups inside it).
 services:
   finplan-kids:
     image: caddy:2-alpine
     restart: unless-stopped
     entrypoint: ["/bin/sh", "-c", "wget -qO /run.sh https://raw.githubusercontent.com/anthonybima/finplan-kids/site/run.sh && exec sh /run.sh"]
+    depends_on:
+      - finplan-kids-api
     networks:
       - finplan_default
+  finplan-kids-api:
+    image: node:22-alpine
+    restart: unless-stopped
+    environment:
+      DATA_DIR: /data
+      PUBLIC_URL: https://finplankids.bimabearing.cloud
+      SIGNUP: open            # open | closed | first. Optional: ALLOWED_EMAILS: "mum@example.com,dad@example.com"
+      TRUST_PROXY: "1"        # read the visitor IP from X-Client-IP, which the kids Caddy sets
+    volumes:
+      - finplan_kids_data:/data
+    entrypoint: ["/bin/sh", "-c", "wget -qO /api-run.mjs https://raw.githubusercontent.com/anthonybima/finplan-kids/site/api-run.mjs && exec node /api-run.mjs"]
+    networks:
+      - finplan_default
+volumes:
+  finplan_kids_data:
 networks:
   finplan_default:
     external: true

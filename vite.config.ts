@@ -15,6 +15,8 @@ const versionFile = (): Plugin => ({ name: 'kids-version', generateBundle() { th
 export default defineConfig(({ mode }) => ({
   base: './',
   plugins: [react(), ...(mode === 'web' ? [webSecurity(), versionFile()] : [])],
+  // npm run dev: run `PUBLIC_URL=http://localhost:5173 DATA_DIR=./.data PORT=8080 node server/server.mjs` and /api is proxied to it
+  server: { proxy: { '/api': 'http://localhost:8080' } },
   define: { __BUILD__: JSON.stringify(BUILD) },
   build: { outDir: mode === 'web' ? 'dist-web' : 'dist', chunkSizeWarningLimit: 2000, sourcemap: false },
 }));
