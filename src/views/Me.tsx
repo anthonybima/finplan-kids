@@ -1,11 +1,17 @@
 import { useRef, useState } from 'react';
-import { Penguin } from '../components/Penguin';
+import { flushSync } from 'react-dom';
+import { Mascot } from '../components/Mascot';
 import { Button, Card, Chips, Field, H } from '../components/ui';
 import { COLORS, actions, hashPin, useApp } from '../lib/store';
+import { LANGS, type Lang } from '../lib/money';
+import { THEMES, THEME_IDS, applyTheme, themeOf, type ThemeId } from '../lib/themes';
 import { useT } from '../lib/useT';
 
+const LANG_LABEL: Record<Lang, string> = { id: '🇮🇩 Indonesia', en: '🇬🇧 English', zh: '🇨🇳 中文' };
+
 export default function Me() {
-  const { g, profile, isParent, hasPin } = useApp(), { t } = useT();
+  const { g, profile, isParent, hasPin, theme } = useApp(), { t } = useT();
+  const pick = (id: ThemeId) => applyTheme(id, true, () => flushSync(() => actions.editProfile(profile.id, { theme: id })));
   const [pin, setPin] = useState(''), [msg, setMsg] = useState(''), [newKid, setNewKid] = useState(''), [key, setKey] = useState(g.apiKey ?? ''), file = useRef<HTMLInputElement>(null);
   const unlock = () => { if (g.pin === hashPin(pin)) { actions.setParent(true); setMsg(''); } else setMsg(t('me.pinWrong')); setPin(''); };
   const setNewPin = () => { if (/^\d{4,8}$/.test(pin)) { actions.setG({ pin: hashPin(pin) }); actions.setParent(true); setMsg(''); } else setMsg(t('me.pinNew')); setPin(''); };
@@ -16,7 +22,7 @@ export default function Me() {
       <Card>
         <H>{t('me.profiles')}</H>
         <div className="profiles">{g.profiles.map((p) => (
-          <button key={p.id} className={`prof ${p.id === g.activeId ? 'sel' : ''}`} style={{ background: p.color }} onClick={() => actions.setG({ activeId: p.id })}>🐧<b>{p.name}</b></button>
+          <button key={p.id} className={`prof ${p.id === g.activeId ? 'sel' : ''}`} style={{ background: p.color }} onClick={() => actions.setG({ activeId: p.id })}>{themeOf(p.theme).icon}<b>{p.name}</b></button>
         ))}</div>
         <Field label={t('common.name')}><input value={profile.name} maxLength={20} onChange={(e) => actions.editProfile(profile.id, { name: e.target.value })} /></Field>
         <Field label={t('me.color')}><Chips value={profile.color} onChange={(c) => actions.editProfile(profile.id, { color: c })} options={COLORS.map((c) => ({ v: c, label: <span className="dot" style={{ background: c }} /> }))} /></Field>
@@ -25,8 +31,20 @@ export default function Me() {
         {isParent && g.profiles.length > 1 && <Button kind="danger" onClick={() => actions.removeProfile(profile.id)}>{t('me.removeKid')}</Button>}
       </Card>
       <Card>
+        <H>🎨 {t('me.theme')}</H>
+        <div className="themes" role="radiogroup" aria-label={t('me.theme')}>
+          {THEME_IDS.map((id) => (
+            <button key={id} type="button" role="radio" aria-checked={theme.id === id} className={`theme-card ${theme.id === id ? 'sel' : ''}`} data-theme={id} onClick={() => pick(id)}>
+              <span className="theme-prev"><Mascot theme={id} mood="happy" size={64} tappable={false} /></span>
+              <b>{t('theme.' + id)}</b><small>{t('theme.' + id + '.d')}</small>
+              <span className="swatch" aria-hidden>{THEMES[id].swatch.map((c) => <i key={c} style={{ background: c }} />)}</span>
+            </button>
+          ))}
+        </div>
+      </Card>
+      <Card>
         <H>{t('me.language')}</H>
-        <Chips value={g.lang} onChange={(l) => actions.setG({ lang: l })} options={[{ v: 'en', label: '🇬🇧 English' }, { v: 'id', label: '🇮🇩 Bahasa Indonesia' }]} />
+        <Chips<Lang> value={g.lang} onChange={(l) => actions.setG({ lang: l })} options={LANGS.map((l) => ({ v: l, label: LANG_LABEL[l] }))} />
       </Card>
       <Card>
         <div className="row between"><H>🔒 {t('me.parent')}</H><b>{isParent ? t('me.unlocked') : t('me.locked')}</b></div>
@@ -50,7 +68,7 @@ export default function Me() {
         {isParent && <Button kind="danger" onClick={() => { if (confirm(t('me.resetAsk'))) actions.reset(); }}>{t('me.reset')}</Button>}
         <p className="muted">{t('me.about')}</p>
       </Card>
-      <div className="center"><Penguin mood="happy" size={90} /></div>
+      <div className="center"><Mascot mood="happy" size={90} /></div>
     </div>
   );
 }

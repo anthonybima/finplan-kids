@@ -1,4 +1,4 @@
-import { Penguin, type Mood } from '../components/Penguin';
+import { Mascot, type Mood } from '../components/Mascot';
 import { Jar } from '../components/Jar';
 import { Bar, Card, H, Money } from '../components/ui';
 import { anyOver, goalPct, jarStates, totalMoney } from '../lib/jars';
@@ -17,7 +17,7 @@ export default function Home({ go }: { go: (tab: string) => void }) {
   return (
     <div className="stack">
       <Card className="hero">
-        <Penguin mood={mood} size={120} />
+        <Mascot mood={mood} size={120} />
         <div>
           <h1>{t('home.hi', { name: profile.name })}</h1>
           <p className="muted">{over ? t('home.moodOver') : recent ? t('home.moodGoal') : t('home.moodOk')}</p>

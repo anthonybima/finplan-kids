@@ -1,6 +1,10 @@
 /** Claude API with the user's own key (browser → api.anthropic.com). Reading statements: Haiku. Penguin chat: Sonnet. */
 import { rowsFromAI } from './scan';
 import type { StRow } from './estatement';
+import type { Lang } from './money';
+
+/** Language name for prompts (zh → Simplified Chinese). */
+export const LANG_NAME: Record<Lang, string> = { en: 'English', id: 'Bahasa Indonesia', zh: 'Simplified Chinese (简体中文, zh-CN)' };
 
 export const READ_MODEL = 'claude-haiku-5-5';
 export const CHAT_MODEL = 'claude-sonnet-5-5';
@@ -51,18 +55,18 @@ async function fileToBlock(f: File) {
   return { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: await b64(await toJpeg(f)) } };
 }
 
-export const READ_PROMPT = `Read this bank / e-wallet statement (photo, screenshot or PDF) and list the transactions.
+export const READ_PROMPT = (lang: Lang) => `Read this bank / e-wallet statement (photo, screenshot or PDF) and list the transactions.
 Reply with ONLY JSON: {"rows":[{"date":"YYYY-MM-DD","description":string,"amount":number,"direction":"in|out"}]}
-amount is positive, a plain number (1.234.567 = 1234567; "250rb" = 250000). direction "in" = money received (credit / CR / masuk), "out" = money spent (debit / DB / keluar). Skip balances, totals and headers. Dates DD/MM unless stated; use the statement period for missing years. Do not invent rows.`;
+amount is positive, a plain number (1.234.567 = 1234567; "250rb" = 250000). direction "in" = money received (credit / CR / masuk), "out" = money spent (debit / DB / keluar). Skip balances, totals and headers. Dates DD/MM unless stated; use the statement period for missing years. Do not invent rows. Keep descriptions short; if you rewrite one, write it in ${LANG_NAME[lang]}.`;
 
-export async function readWithClaude(apiKey: string | undefined, files: File[]): Promise<StRow[]> {
+export async function readWithClaude(apiKey: string | undefined, files: File[], lang: Lang = 'en'): Promise<StRow[]> {
   if (files.length > 6) throw new Error('Up to 6 files');
   const blocks = await Promise.all(files.map(fileToBlock));
-  const text = await post(apiKey, { model: READ_MODEL, max_tokens: 8000, messages: [{ role: 'user', content: [...blocks, { type: 'text', text: READ_PROMPT }] }] }, 120000);
+  const text = await post(apiKey, { model: READ_MODEL, max_tokens: 8000, messages: [{ role: 'user', content: [...blocks, { type: 'text', text: READ_PROMPT(lang) }] }] }, 120000);
   return rowsFromAI(extractJSON(text));
 }
 
-export const PENGUIN_SYSTEM = (context: string, lang: 'en' | 'id') => `You are Pip, a friendly penguin money coach for kids aged 8-14. Reply in ${lang === 'id' ? 'Bahasa Indonesia' : 'English'}, in short, simple, cheerful sentences (max 120 words), with an emoji or two.
+export const PENGUIN_SYSTEM = (context: string, lang: Lang, coach = 'Pip, a friendly penguin money coach') => `You are ${coach} for kids aged 8-14. Always reply in ${LANG_NAME[lang]}, in short, simple, cheerful sentences (max 120 words), with an emoji or two.
 Use the kid's own numbers from the app when relevant. Teach ideas (saving, budgeting, cash vs bonds vs stocks, inflation, interest). NEVER name specific stocks, funds, coins, apps or brokers, never promise returns, and never tell the kid to buy or sell anything. This is education, not financial advice. Encourage asking a parent or grown-up before any real investing. If asked something unrelated or unsafe, gently steer back to money learning.
 App numbers:
 ${context}`;

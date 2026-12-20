@@ -25,7 +25,7 @@ export function Chips<T extends string | number>({ value, options, onChange }: {
 }
 /** Money that counts up/down when it changes. */
 export function Money({ n, compact }: { n: number; compact?: boolean }) { const { money } = useT(), v = useCountUp(n); return <>{money(Math.round(v), compact)}</>; }
-export const Bar = ({ pct, color = '#FF8A3D' }: { pct: number; color?: string }) => <div className="bar"><i style={{ width: `${Math.round(Math.max(0, Math.min(1, pct)) * 100)}%`, background: color }} /></div>;
+export const Bar = ({ pct, color = 'var(--accent)' }: { pct: number; color?: string }) => <div className="bar"><i style={{ width: `${Math.round(Math.max(0, Math.min(1, pct)) * 100)}%`, background: color }} /></div>;
 /** Number input (decimals ok): keeps the raw text while typing and reports a number. */
 export function NumInput({ value, onChange, ...r }: { value: number; onChange: (n: number) => void } & Omit<React.InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange'>) {
   const [txt, setTxt] = useState(value ? String(value) : '');

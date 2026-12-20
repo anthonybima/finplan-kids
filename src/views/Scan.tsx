@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { fx } from '../lib/fx';
-import { Penguin } from '../components/Penguin';
+import { Mascot } from '../components/Mascot';
 import { Button, Card, Chips, H } from '../components/ui';
 import { readWithClaude } from '../lib/claude';
 import { flatPages } from '../lib/estatement';
@@ -14,7 +14,7 @@ import type { StRow } from '../lib/estatement';
 type Mode = 'file' | 'paste' | 'photo';
 
 export default function Scan() {
-  const { kid, g, isParent } = useApp(), { t, money } = useT();
+  const { kid, g, isParent } = useApp(), { t, money, lang } = useT();
   const [mode, setMode] = useState<Mode>('file'), [text, setText] = useState(''), [busy, setBusy] = useState(false), [msg, setMsg] = useState(''), [saved, setSaved] = useState('');
   const [drafts, setDrafts] = useState<Draft[] | null>(null), [info, setInfo] = useState(''), file = useRef<HTMLInputElement>(null);
   const fail = (e: any) => setMsg(e?.message === 'nokey' ? t('scan.needKey') : e?.message === 'badkey' ? t('scan.badKey') : e?.kind === 'need' || e?.kind === 'wrong' ? t('scan.pdfPass') : t('scan.err', { e: e?.message || e }));
@@ -25,7 +25,7 @@ export default function Scan() {
   const run = async (fn: () => Promise<StRow[]>) => { setBusy(true); setMsg(''); try { finish(await fn()); } catch (e) { fail(e); } finally { setBusy(false); } };
   const onFiles = (files: File[]) => run(async () => {
     if (!files.length) return [];
-    if (mode === 'photo') return readWithClaude(g.apiKey, files);
+    if (mode === 'photo') return readWithClaude(g.apiKey, files, lang);
     const f = files[0];
     if (/\.pdf$/i.test(f.name) || f.type === 'application/pdf') {
       const { pdfText } = await import('../lib/pdfText'); // pdf.js loads only when needed
@@ -39,7 +39,7 @@ export default function Scan() {
   return (
     <div className="stack">
       <Card>
-        <div className="row"><Penguin mood={busy ? 'thinking' : saved ? 'celebrate' : 'happy'} size={80} /><div><H>{t('scan.title')}</H><p className="muted">{t('scan.intro')}</p></div></div>
+        <div className="row"><Mascot mood={busy ? 'thinking' : saved ? 'celebrate' : 'happy'} size={80} /><div><H>{t('scan.title')}</H><p className="muted">{t('scan.intro')}</p></div></div>
         <Chips value={mode} onChange={(m) => { setMode(m); setMsg(''); }} options={[{ v: 'file', label: `📄 ${t('scan.file')}` }, { v: 'paste', label: `📋 ${t('scan.paste')}` }, { v: 'photo', label: `📷 ${t('scan.photo')}` }]} />
         {mode === 'paste' ? (
           <>

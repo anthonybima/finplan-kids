@@ -1,4 +1,5 @@
 // Date + amount helpers (trimmed from FinPlan). Indonesian formats: 15.250.000 · DB/CR · 15,2jt · 250rb
+import { DATE_LOC, type Lang } from './money';
 export const today = () => toISO(new Date());
 export function toISO(d: Date) {
   const z = new Date(d.getTime() - d.getTimezoneOffset() * 60000);
@@ -65,7 +66,7 @@ function iso(y: number, m: number, d: number) {
 }
 
 /** "16 Dec 2026" / "16 Des 2026". */
-export function fmtShort(iso: string, lang: 'en' | 'id') {
+export function fmtShort(iso: string, lang: Lang) {
   const d = new Date(iso + 'T00:00:00');
-  return isNaN(d.getTime()) ? iso : d.toLocaleDateString(lang === 'id' ? 'id-ID' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  return isNaN(d.getTime()) ? iso : d.toLocaleDateString(DATE_LOC[lang], { day: 'numeric', month: 'short', year: 'numeric' });
 }

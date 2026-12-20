@@ -1,4 +1,5 @@
 import type { Lang } from './money';
+import type { ThemeId } from './themes';
 export type JarId = 'spend' | 'save' | 'share' | 'invest';
 export const JARS: JarId[] = ['spend', 'save', 'share', 'invest'];
 export const JAR_EMOJI: Record<JarId, string> = { spend: '🛍️', save: '🐷', share: '💝', invest: '🌱' };
@@ -13,5 +14,5 @@ export interface Macro { biRate: number; biTrend: Trend; inflation: number; grow
 export type Horizon = 'short' | 'medium' | 'long';
 /** Per-kid data. */
 export interface Kid { allowance: number; split: Split; txns: Txn[]; goals: Goal[]; horizon: Horizon; quiz: (number | null)[] }
-export interface Profile { id: string; name: string; color: string }
+export interface Profile { id: string; name: string; color: string; theme?: ThemeId }
 export interface Global { v: 1; lang: Lang; activeId: string; profiles: Profile[]; pin?: string; apiKey?: string; macro: Macro }

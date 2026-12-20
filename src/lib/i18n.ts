@@ -1,4 +1,5 @@
 import type { Lang } from './money';
+import { zh } from './zh';
 
 /** All UI strings, English + Bahasa Indonesia. {x} = parameter. */
 export const en = {
@@ -38,6 +39,7 @@ export const en = {
   'ask.title': 'Ask Penguin', 'ask.hint': 'Ask about money…', 'ask.send': 'Send', 'ask.needKey': 'A grown-up can add a Claude key in Me to chat with Penguin.', 'ask.thinking': 'Penguin is thinking…', 'ask.err': 'Penguin could not answer: {e}', 'ask.hello': 'Hi! I’m Pip. Ask me about saving, jars or the money weather!',
   'me.title': 'Me', 'me.profiles': 'Kids on this device', 'me.addKid': 'Add a kid', 'me.color': 'Color', 'me.language': 'Language', 'me.parent': 'Grown-up mode', 'me.pinSet': 'Set a grown-up PIN', 'me.pinChange': 'Change PIN', 'me.pinRemove': 'Remove PIN', 'me.unlock': 'Unlock', 'me.lock': 'Lock', 'me.pinEnter': 'Type the PIN', 'me.pinWrong': 'Wrong PIN', 'me.pinNew': 'New PIN (4+ digits)', 'me.locked': 'Locked 🔒', 'me.unlocked': 'Unlocked 🔓',
   'me.apiKey': 'Claude API key', 'me.apiHint': 'Stays in this browser. Used only to read photos and chat with Penguin.', 'me.backup': 'Backup', 'me.export': 'Save backup file', 'me.import': 'Load backup file', 'me.imported': 'Backup loaded!', 'me.importBad': 'That file is not a FinPlan Kids backup.', 'me.reset': 'Erase everything', 'me.resetAsk': 'Erase all kids and money on this device? This cannot be undone.', 'me.removeKid': 'Remove this kid', 'me.about': 'FinPlan Kids is for learning. It is not financial advice. Data stays on this device.',
+  'me.theme': 'Theme', 'theme.basic': 'Basic', 'theme.basic.d': 'Clean and simple. No mascot.', 'theme.penguin': 'Penguin', 'theme.penguin.d': 'Pip the cozy penguin, with snow.', 'theme.duck': 'Duck', 'theme.duck.d': 'Dodo the sunny duckling, with bubbles.', 'mascot.quack': 'Quack!', 'lang.pick': 'Language',
 } as const;
 
 export const id: Record<keyof typeof en, string> = {
@@ -77,11 +79,13 @@ export const id: Record<keyof typeof en, string> = {
   'ask.title': 'Tanya Penguin', 'ask.hint': 'Tanya soal uang…', 'ask.send': 'Kirim', 'ask.needKey': 'Orang dewasa bisa menambahkan kunci Claude di Aku agar bisa ngobrol dengan Penguin.', 'ask.thinking': 'Penguin sedang berpikir…', 'ask.err': 'Penguin tidak bisa menjawab: {e}', 'ask.hello': 'Hai! Aku Pip. Tanya aku soal menabung, toples, atau cuaca uang!',
   'me.title': 'Aku', 'me.profiles': 'Anak-anak di perangkat ini', 'me.addKid': 'Tambah anak', 'me.color': 'Warna', 'me.language': 'Bahasa', 'me.parent': 'Mode orang dewasa', 'me.pinSet': 'Buat PIN orang dewasa', 'me.pinChange': 'Ganti PIN', 'me.pinRemove': 'Hapus PIN', 'me.unlock': 'Buka', 'me.lock': 'Kunci', 'me.pinEnter': 'Ketik PIN', 'me.pinWrong': 'PIN salah', 'me.pinNew': 'PIN baru (4+ angka)', 'me.locked': 'Terkunci 🔒', 'me.unlocked': 'Terbuka 🔓',
   'me.apiKey': 'Kunci API Claude', 'me.apiHint': 'Tersimpan di browser ini. Dipakai hanya untuk membaca foto dan ngobrol dengan Penguin.', 'me.backup': 'Cadangan', 'me.export': 'Simpan file cadangan', 'me.import': 'Muat file cadangan', 'me.imported': 'Cadangan dimuat!', 'me.importBad': 'File itu bukan cadangan FinPlan Kids.', 'me.reset': 'Hapus semuanya', 'me.resetAsk': 'Hapus semua anak dan uang di perangkat ini? Tidak bisa dibatalkan.', 'me.removeKid': 'Hapus anak ini', 'me.about': 'FinPlan Kids untuk belajar. Bukan nasihat keuangan. Data tetap di perangkat ini.',
+  'me.theme': 'Tema', 'theme.basic': 'Basic', 'theme.basic.d': 'Bersih dan sederhana. Tanpa maskot.', 'theme.penguin': 'Penguin', 'theme.penguin.d': 'Pip si penguin hangat, dengan salju.', 'theme.duck': 'Bebek', 'theme.duck.d': 'Dodo si anak bebek ceria, dengan gelembung.', 'mascot.quack': 'Kwek!', 'lang.pick': 'Bahasa',
 };
 
 export type Key = keyof typeof en;
-export function translate(lang: Lang, key: string, p?: Record<string, string | number>): string {
-  const s = (lang === 'id' ? id : en)[key as Key] ?? en[key as Key] ?? key;
+const DICTS: Record<Lang, Record<Key, string>> = { en, id, zh };
+export function translate(lang: Lang, key: string, p?: Record<string, string | number>, override?: string): string {
+  const s = override ?? DICTS[lang][key as Key] ?? en[key as Key] ?? key;
   return p ? s.replace(/\{(\w+)\}/g, (_, k) => String(p[k] ?? '')) : s;
 }
 export type T = (key: string, p?: Record<string, string | number>) => string;

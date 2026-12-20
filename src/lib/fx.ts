@@ -1,9 +1,10 @@
+import { themeOf } from './themes';
 import { useEffect, useRef, useState } from 'react';
 
 /** Shared motion helpers: ONE global tap effect (squish + ripple + sparkles + haptic), count-up, and a tiny celebrate/worry bus. */
 export const reducedMotion = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-const TARGET = 'button, .tap, .chip', BITS = ['❄️', '🐟', '❄', '✨', '🐟'];
+const TARGET = 'button, .tap, .chip';
 const el = (cls: string, css: Record<string, string>, txt = '') => { const e = document.createElement('i'); e.className = cls; e.textContent = txt; for (const k in css) e.style.setProperty(k, css[k]); return e; };
 
 /** Install once (main.tsx). Any button / .chip / .tap element gets the effect automatically; opt out with data-nofx. */
@@ -15,14 +16,15 @@ export function installTapFx(): () => void {
     const up = () => { t.classList.remove('pressed'); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); };
     addEventListener('pointerup', up); addEventListener('pointercancel', up);
     navigator.vibrate?.(10);
-    if (reducedMotion()) return;
+    const bits = themeOf(document.documentElement.dataset.theme).sparks; // Basic: squish only, no ripple or sparks
+    if (reducedMotion() || !bits.length) return;
     const r = t.getBoundingClientRect(), size = Math.max(r.width, r.height) * 2;
     const rip = el('ripple', { left: `${ev.clientX - r.left}px`, top: `${ev.clientY - r.top}px`, width: `${size}px`, height: `${size}px` });
     t.appendChild(rip); rip.addEventListener('animationend', () => rip.remove());
     const host = el('sparks', { left: `${ev.clientX}px`, top: `${ev.clientY}px` });
     for (let i = 0; i < 6; i++) {
       const a = (i / 6) * Math.PI * 2 + Math.random(), d = 28 + Math.random() * 22;
-      host.appendChild(el('spark', { '--dx': `${Math.cos(a) * d}px`, '--dy': `${Math.sin(a) * d - 10}px`, '--s': `${0.7 + Math.random() * 0.6}` }, BITS[i % BITS.length]));
+      host.appendChild(el('spark', { '--dx': `${Math.cos(a) * d}px`, '--dy': `${Math.sin(a) * d - 10}px`, '--s': `${0.7 + Math.random() * 0.6}` }, bits[i % bits.length]));
     }
     document.body.appendChild(host); setTimeout(() => host.remove(), 750);
   };

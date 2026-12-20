@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { FishPile } from '../components/Fx';
-import { Penguin } from '../components/Penguin';
+import { UnitPile } from '../components/Fx';
+import { Mascot } from '../components/Mascot';
 import { Button, Card, Chips, Field, H, Modal, NumInput } from '../components/ui';
 import { WEATHER_EMOJI, advise, riskScore, type Alloc } from '../lib/advisor';
 import { PENGUIN_SYSTEM, askPenguin } from '../lib/claude';
+import { NUM_LOC } from '../lib/money';
 import { fmtShort } from '../lib/format';
 import { actions, useApp } from '../lib/store';
 import { useT } from '../lib/useT';
@@ -14,15 +15,15 @@ const BUCKETS: (keyof Alloc)[] = ['cash', 'bonds', 'stocks'];
 const BUCKET_COLOR = { cash: '#5cc8ff', bonds: '#ffb454', stocks: '#7ddc8c' };
 
 export default function Advisor() {
-  const { g, kid, isParent, profile } = useApp(), { t, lang, money } = useT();
+  const { g, kid, isParent, profile } = useApp(), { t, lang, money, theme } = useT();
   const [edit, setEdit] = useState(false);
   const m = g.macro, adv = advise(m, kid.horizon, kid.quiz), rs = riskScore(kid.quiz);
   const setQuiz = (i: number, v: number) => actions.setKid((k) => ({ ...k, quiz: k.quiz.map((x, j) => (j === i ? v : x)) }));
   const dials: [string, string, string][] = [
-    ['biRate', `${m.biRate}%`, t('trend.' + m.biTrend)], ['inflation', `${m.inflation}%`, ''], ['growth', `~${m.growth}%`, ''], ['usdIdr', m.usdIdr.toLocaleString(lang === 'id' ? 'id-ID' : 'en-US'), m.usdIdr > 17000 ? '↓ rupiah' : ''], ['fed', `${m.fed}%`, t('trend.' + m.fedTrend)],
+    ['biRate', `${m.biRate}%`, t('trend.' + m.biTrend)], ['inflation', `${m.inflation}%`, ''], ['growth', `~${m.growth}%`, ''], ['usdIdr', m.usdIdr.toLocaleString(NUM_LOC[lang]), m.usdIdr > 17000 ? '↓ rupiah' : ''], ['fed', `${m.fed}%`, t('trend.' + m.fedTrend)],
   ];
   const context = `Money weather: ${adv.weather}. BI-Rate ${m.biRate}% (${m.biTrend}), inflation ${m.inflation}%, growth ${m.growth}%, USD/IDR ${m.usdIdr}, Fed ${m.fed}% (${m.fedTrend}), data as of ${m.asOf}.
-Kid: ${profile.name}, horizon ${kid.horizon}, brave-meter ${rs}/6. Penguin's picture: cash ${adv.alloc.cash}%, bonds ${adv.alloc.bonds}%, stocks ${adv.alloc.stocks}%. Pocket money ${money(kid.allowance)} a month.`;
+Kid: ${profile.name}, horizon ${kid.horizon}, brave-meter ${rs}/6. Advisor's picture: cash ${adv.alloc.cash}%, bonds ${adv.alloc.bonds}%, stocks ${adv.alloc.stocks}%. Pocket money ${money(kid.allowance)} a month.`;
   return (
     <div className="stack">
       <Card className={`weather ${adv.weather}`}>
@@ -30,7 +31,7 @@ Kid: ${profile.name}, horizon ${kid.horizon}, brave-meter ${rs}/6. Penguin's pic
         <div className="row">
           <div className="wx">{WEATHER_EMOJI[adv.weather]}</div>
           <div><b>{t('weather.' + adv.weather)}</b><p className="muted">{t('weather.' + adv.weather + '.d')}</p></div>
-          <Penguin mood={adv.stress >= 4 ? 'worried' : 'happy'} size={70} />
+          <Mascot mood={adv.stress >= 4 ? 'worried' : 'happy'} size={70} />
         </div>
         <div className="dials">{dials.map(([k, v, tr]) => <div key={k} className="dial" title={t('dial.' + k + '.d')}><small>{t('dial.' + k)}</small><b>{v}</b>{tr && <em>{tr}</em>}</div>)}</div>
         {isParent ? <Button kind="ghost" onClick={() => setEdit(true)}>✏️ {t('adv.edit')}</Button> : <small className="muted">{t('common.parentOnly')}</small>}
@@ -47,11 +48,11 @@ Kid: ${profile.name}, horizon ${kid.horizon}, brave-meter ${rs}/6. Penguin's pic
         <small className="muted">{t('adv.risk', { n: rs })}</small>
       </Card>
       <Card>
-        <H>🐧 {t('adv.result')}</H>
+        <H>{theme.icon} {t('adv.result')}</H>
         <div className="piles">
           {BUCKETS.map((b) => (
             <div key={b} className="pile">
-              <FishPile n={Math.round(adv.alloc[b] / 4)} label={t('bucket.' + b)} />
+              <UnitPile n={Math.round(adv.alloc[b] / 4)} label={t('bucket.' + b)} />
               <b style={{ color: BUCKET_COLOR[b] }}>{adv.alloc[b]}%</b><b>{t('bucket.' + b)}</b><small>{t('bucket.' + b + '.d')}</small>
             </div>
           ))}
@@ -60,7 +61,7 @@ Kid: ${profile.name}, horizon ${kid.horizon}, brave-meter ${rs}/6. Penguin's pic
         <ul className="why">{adv.reasons.map((r, i) => <li key={i}>{t(r.key, r.p)}</li>)}</ul>
         <p className="note">👪 {t('adv.disclaimer')}</p>
       </Card>
-      <AskPenguin system={PENGUIN_SYSTEM(context, lang)} />
+      <AskPenguin system={PENGUIN_SYSTEM(context, lang, theme.coach)} />
       {edit && <MacroModal m={m} onClose={() => setEdit(false)} />}
     </div>
   );
@@ -78,7 +79,7 @@ function AskPenguin({ system }: { system: string }) {
   };
   return (
     <Card>
-      <div className="row"><Penguin mood={busy ? 'thinking' : 'happy'} size={64} /><H>{t('ask.title')}</H></div>
+      <div className="row"><Mascot mood={busy ? 'thinking' : 'happy'} size={64} /><H>{t('ask.title')}</H></div>
       {!g.apiKey ? <p className="muted">{t('ask.needKey')}</p> : (
         <>
           <div className="chat">

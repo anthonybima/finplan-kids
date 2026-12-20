@@ -1,6 +1,8 @@
 import { useSyncExternalStore } from 'react';
 import { DEFAULT_SPLIT } from './jars';
 import { SEED_MACRO } from './advisor';
+import { themeOf } from './themes';
+import { detectLang } from './money';
 import { today } from './format';
 import type { Global, Kid, Profile } from './types';
 
@@ -12,7 +14,7 @@ export const newKid = (): Kid => ({ allowance: 100000, split: { ...DEFAULT_SPLIT
 const newProfile = (name: string, i = 0): Profile => ({ id: uid(), name, color: COLORS[i % COLORS.length] });
 function fresh(): State {
   const p = newProfile('Friend');
-  return { g: { v: 1, lang: navigator.language?.startsWith('en') ? 'en' : 'id', activeId: p.id, profiles: [p], macro: { ...SEED_MACRO } }, kids: { [p.id]: newKid() }, parent: false };
+  return { g: { v: 1, lang: detectLang(), activeId: p.id, profiles: [p], macro: { ...SEED_MACRO } }, kids: { [p.id]: newKid() }, parent: false };
 }
 interface State { g: Global; kids: Record<string, Kid>; parent: boolean }
 
@@ -70,5 +72,5 @@ export const actions = {
 export function useApp() {
   const s = useStore();
   const profile = s.g.profiles.find((p) => p.id === s.g.activeId)!;
-  return { g: s.g, lang: s.g.lang, profile, kid: s.kids[profile.id], isParent: !s.g.pin || s.parent, hasPin: !!s.g.pin };
+  return { g: s.g, lang: s.g.lang, profile, theme: themeOf(profile.theme), kid: s.kids[profile.id], isParent: !s.g.pin || s.parent, hasPin: !!s.g.pin };
 }
