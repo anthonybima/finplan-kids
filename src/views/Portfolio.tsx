@@ -7,9 +7,10 @@ import { advise } from '../lib/advisor';
 import { newPortfolio } from '../lib/kid';
 import { fmtShort, today } from '../lib/format';
 import { fx } from '../lib/fx';
-import { ALL, addHolding, addPortfolio, deletePortfolio, editPortfolio, gainOf, gainPct, holdingsOf, investLeft, mixOf, mixTip, monthsUntil, pfById, putIn, removeHolding, statsOf, takeOut, targetEta, targetPct, updateValue, type PfError } from '../lib/portfolio';
+import { AutoToggle, CatchUp } from '../components/AutoInvest';
+import { ALL, cashIn, jarCash, mainPf, addHolding, addPortfolio, deletePortfolio, editPortfolio, gainOf, gainPct, holdingsOf, investLeft, mixOf, mixTip, monthsUntil, pfById, putIn, removeHolding, statsOf, takeOut, targetEta, targetPct, updateValue, type PfError } from '../lib/portfolio';
 import { actions, uid, useApp } from '../lib/store';
-import { KINDS, KIND_COLOR, KIND_EMOJI, PF_EMOJIS, type Holding, type Horizon, type Kind, type Portfolio as Pf } from '../lib/types';
+import { JARS, JAR_EMOJI, KINDS, KIND_COLOR, KIND_EMOJI, PF_EMOJIS, type Holding, type Horizon, type Kind, type Portfolio as Pf } from '../lib/types';
 import { useT } from '../lib/useT';
 
 const moodOf = (gain: number): Mood => (gain > 0 ? 'celebrate' : gain < 0 ? 'worried' : 'happy');
@@ -22,24 +23,37 @@ function Gain({ h }: { h: Pick<Holding, 'invested' | 'value'> }) {
 type Modal_ = { kind: 'add'; preset?: Kind } | { kind: 'in' | 'out' | 'upd'; id: string } | { kind: 'manage'; id?: string } | null;
 
 /** Mascot + title + value + gain for any scope (all portfolios or one). */
-function Head({ title, hs, children }: { title: React.ReactNode; hs: Holding[]; children?: React.ReactNode }) {
-  const { t } = useT(), st = statsOf(hs);
+function Head({ title, hs, jars = 0, children }: { title: React.ReactNode; hs: Holding[]; jars?: number; children?: React.ReactNode }) {
+  const { t, money } = useT(), st = statsOf(hs);
   return (
     <div className="row"><Mascot mood={moodOf(st.gain)} size={72} /><div className="grow"><div className="row between"><H>{title}</H>{children}</div>
-      <div className="label">{t('pf.value')}</div><div className="big-money"><Money n={st.value} /></div>
+      <div className="label">{t('pf.value')}</div><div className="big-money"><Money n={st.value + jars} /></div>
+      {jars !== 0 && <small className="muted">{t('pf.split', { a: money(st.value, true), b: money(jars, true) })}</small>}
       <div className="label">{t('pf.gain')}</div><Gain h={st} /></div></div>
   );
 }
+/** The jars as cash inside My portfolio (read-only). */
+function JarsCard() {
+  const { kid } = useApp(), { t, money } = useT(), c = jarCash(kid, today());
+  return (
+    <Card>
+      <H>🫙 {t('pf.jars')}</H>
+      <p className="muted">{t('pf.jars.d')}</p>
+      {JARS.map((j) => <div key={j} className="row between"><b>{JAR_EMOJI[j]} {t('jar.' + j)}</b><span>{money(c[j])}</span></div>)}
+    </Card>
+  );
+}
 /** Real mix vs the advisor's plan, plus the one-line tip. */
-function Mix({ hs, rec }: { hs: Holding[]; rec: ReturnType<typeof advise>['alloc'] }) {
-  const { t, theme } = useT(), mine = mixOf(hs), tip = mixTip(mine, rec, statsOf(hs).value <= 0);
+function Mix({ hs, rec, jars = 0 }: { hs: Holding[]; rec: ReturnType<typeof advise>['alloc']; jars?: number }) {
+  const { t, theme, money } = useT(), mine = mixOf(hs), tip = mixTip(mine, rec, statsOf(hs).value <= 0);
   return (
     <>
-      <H>{t('pf.mix', { m: theme.mascotName })}</H>
+      <H>{t('pf.mixInv', { m: theme.mascotName })}</H>
       {KINDS.map((k) => (
         <div key={k} className="mixrow"><div className="row between"><b>{KIND_EMOJI[k]} {t('bucket.' + k)}</b><small>{t('pf.mine')} {mine[k]}% · {t('pf.plan')} {rec[k]}%</small></div>
           <Bar pct={mine[k] / 100} color={KIND_COLOR[k]} /><Bar pct={rec[k] / 100} color={KIND_COLOR[k] + '66'} /></div>
       ))}
+      {jars > 0 && <div className="mixrow"><small className="muted">{t('pf.mixJars', { a: money(jars, true) })}</small><Bar pct={jars / (jars + statsOf(hs).value)} color="#9aa0a6" /></div>}
       <p className="note">💡 {t(tip.key, { m: theme.mascotName })}</p>
     </>
   );
@@ -50,24 +64,24 @@ export default function Portfolio() {
   const pf = pfById(kid, selId), hs = holdingsOf(kid, pf ? selId : ALL), sel = pf ? selId : ALL, horizon = pf?.horizon ?? kid.horizon, rec = advise(g.macro, horizon, kid.quiz).alloc;
   const target = modal && (modal.kind === 'in' || modal.kind === 'out' || modal.kind === 'upd') ? hs.find((h) => h.id === modal.id) : undefined;
   const eta = pf?.target ? targetEta(kid, pf, g.macro, today()) : null, left = pf?.targetDate ? monthsUntil(today(), pf.targetDate) : null;
-  const total = statsOf(holdingsOf(kid));
+  const total = statsOf(holdingsOf(kid)), home = !pf || pf.id === mainPf(kid).id, jars = cashIn(kid, sel, today());
   return (
     <>
       <div className="pf-snap" role="tablist" aria-label={t('pf.title')}>
-        <PfCard on={sel === ALL} onClick={() => setSel(ALL)} emoji="📊" name={t('pf.all')} hs={holdingsOf(kid)} sub={t('pf.count', { n: kid.portfolios.length })} />
-        {kid.portfolios.map((p) => <PfCard key={p.id} on={sel === p.id} onClick={() => setSel(p.id)} emoji={p.emoji} name={p.name} hs={p.holdings} pf={p} />)}
+        <PfCard on={sel === ALL} onClick={() => setSel(ALL)} emoji="📊" name={t('pf.all')} hs={holdingsOf(kid)} extra={cashIn(kid, ALL, today())} sub={t('pf.count', { n: kid.portfolios.length })} />
+        {kid.portfolios.map((p) => <PfCard key={p.id} on={sel === p.id} onClick={() => setSel(p.id)} emoji={p.emoji} name={p.name} hs={p.holdings} extra={cashIn(kid, p.id, today())} pf={p} />)}
         <button type="button" className="pf-card pf-new" onClick={() => setModal({ kind: 'manage' })}><span className="pf-plus" aria-hidden>＋</span><b>{t('pf.new')}</b></button>
       </div>
       {!pf ? (
         <Card>
-          <Head title={t('pf.combined')} hs={holdingsOf(kid)} />
-          <Mix hs={holdingsOf(kid)} rec={rec} />
+          <Head title={t('pf.combined')} hs={holdingsOf(kid)} jars={jars} />
+          <Mix hs={holdingsOf(kid)} rec={rec} jars={jars} />
           {total.value > 0 || kid.portfolios.length > 1 ? <p className="muted">{t('pf.pick')}</p> : null}
         </Card>
       ) : (
         <>
           <Card>
-            <Head title={`${pf.emoji} ${pf.name}`} hs={pf.holdings}><Button kind="ghost" onClick={() => setModal({ kind: 'manage', id: pf.id })}>⚙️ {t('pf.manage')}</Button></Head>
+            <Head title={`${pf.emoji} ${pf.name}`} hs={pf.holdings} jars={jars}><Button kind="ghost" onClick={() => setModal({ kind: 'manage', id: pf.id })}>⚙️ {t('pf.manage')}</Button></Head>
             <H>🎯 {t('pf.target')}</H>
             {pf.target ? (
               <>
@@ -78,7 +92,7 @@ export default function Portfolio() {
               </>
             ) : <p className="muted">{t('pf.noTarget')}</p>}
           </Card>
-          <Card><Mix hs={pf.holdings} rec={rec} /></Card>
+          <Card><Mix hs={pf.holdings} rec={rec} jars={jars} /></Card>
           <Card>
             <div className="row between"><H>{t('pf.holdings')}</H><Button onClick={() => setModal({ kind: 'add' })}>＋ {t('common.add')}</Button></div>
             {pf.holdings.length === 0 && (
@@ -103,6 +117,8 @@ export default function Portfolio() {
           </Card>
         </>
       )}
+      {home && <><CatchUp /><Card><AutoToggle /></Card></>}
+      {home && jars !== 0 && <JarsCard />}
       {modal?.kind === 'add' && pf && <AddModal pid={pf.id} preset={modal.preset} onClose={() => setModal(null)} />}
       {modal?.kind === 'manage' && <ManageModal pf={pfById(kid, modal.id)} onClose={() => setModal(null)} onSaved={setSel} />}
       {pf && target && modal && (modal.kind === 'upd' ? <UpdateModal pid={pf.id} h={target} onClose={() => setModal(null)} /> : (modal.kind === 'in' || modal.kind === 'out') && <MoveModal pid={pf.id} h={target} mode={modal.kind} onClose={() => setModal(null)} />)}
@@ -111,12 +127,12 @@ export default function Portfolio() {
 }
 
 /** One card of the horizontal switcher: name, emoji, value, gain %, progress to target. */
-function PfCard({ on, onClick, emoji, name, hs, pf, sub }: { on: boolean; onClick: () => void; emoji: string; name: string; hs: Holding[]; pf?: Pf; sub?: string }) {
+function PfCard({ on, onClick, emoji, name, hs, extra = 0, pf, sub }: { on: boolean; onClick: () => void; emoji: string; name: string; hs: Holding[]; extra?: number; pf?: Pf; sub?: string }) {
   const { money } = useT(), st = statsOf(hs), p = gainPct(st);
   return (
     <button type="button" role="tab" aria-selected={on} className={`pf-card ${on ? 'on' : ''}`} onClick={onClick}>
       <span className="pf-top"><span className="pf-em" aria-hidden>{emoji}</span><b className="pf-name">{name}</b></span>
-      <span className="pf-val">{money(st.value, true)}</span>
+      <span className="pf-val">{money(st.value + extra, true)}</span>
       <span className={st.gain === 0 ? 'muted' : st.gain > 0 ? 'good' : 'bad'}>{st.gain > 0 ? '▲ ' : st.gain < 0 ? '▼ ' : ''}{Math.abs(p).toFixed(1).replace(/\.0$/, '')}%</span>
       {pf?.target ? <Bar pct={targetPct(pf)} color="var(--accent2)" /> : sub ? <small>{sub}</small> : <small>&nbsp;</small>}
     </button>

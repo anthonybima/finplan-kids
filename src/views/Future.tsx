@@ -28,7 +28,7 @@ export default function Future() {
   const eta = (m: number | null, name: string) => etaLine(t, m, name, (one ? res.months[0].invest : monthlySave) > 0);
   return (
     <>
-      {kid.portfolios.length > 1 && <Card><H>{t('fu.scope')}</H><Chips value={pf ? sel : ALL} onChange={setSel} options={[{ v: ALL, label: `📊 ${t('pf.all')}` }, ...kid.portfolios.map((x) => ({ v: x.id, label: `${x.emoji} ${x.name}` }))]} />{one && <small className="muted">{t('pf.shareNote', { n: kid.portfolios.length })}</small>}</Card>}
+      {kid.portfolios.length > 1 && <Card><H>{t('fu.scope')}</H><Chips value={pf ? sel : ALL} onChange={setSel} options={[{ v: ALL, label: `📊 ${t('pf.all')}` }, ...kid.portfolios.map((x) => ({ v: x.id, label: `${x.emoji} ${x.name}` }))]} />{one && !kid.autoInvest && <small className="muted">{t('pf.shareNote', { n: kid.portfolios.length })}</small>}</Card>}
       <Card className="hero-fu">
         <div className="row"><Mascot mood={cheer ? 'celebrate' : 'happy'} size={84} /><div className="grow">
           <div className="label">{t(p.years === 1 ? 'fu.headline.1' : 'fu.headline', { n: p.years })}</div>
@@ -76,6 +76,7 @@ export default function Future() {
         {isParent ? <div className="split">{KINDS.map((k) => <Field key={k} label={t('bucket.' + k)}><NumInput value={p.rates[k]} onChange={(n) => set({ rates: { ...p.rates, [k]: Math.min(100, n) } })} /></Field>)}</div>
           : <div className="row">{KINDS.map((k) => <span key={k} className="jchip" style={{ background: KIND_COLOR[k] }}>{t('bucket.' + k)} {p.rates[k]}%</span>)}<small className="muted">{t('common.parentOnly')}</small></div>}
         <small className="muted">{t('fu.mixNote', { m: theme.mascotName, c: mix.cash, b: mix.bonds, s: mix.stocks })}</small>
+        {kid.autoInvest && <small className="muted">🤖 {t('fu.autoNote', { m: theme.mascotName })}</small>}
         <p className="note">⚠️ {t('fu.estimates')}</p>
       </Card>
     </>

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Jar } from '../components/Jar';
 import { fx } from '../lib/fx';
 import { TxnModal } from '../components/TxnModal';
+import { AutoToggle } from '../components/AutoInvest';
 import { Bar, Button, Money, Card, Chips, Field, H, Modal, NumInput } from '../components/ui';
 import { addToGoal, goalPct, jarStates, splitTotal, splitValid, weeklySaving, weeksToGo } from '../lib/jars';
 import { monthKey, today } from '../lib/format';
@@ -11,7 +12,7 @@ import { CATS, JARS, JAR_COLOR, JAR_EMOJI, type JarId } from '../lib/types';
 
 const GOAL_EMOJI = ['🎮', '🚲', '🧸', '📚', '🎧', '⚽', '🎨', '✈️'];
 
-export default function Jars() {
+export default function Jars({ go }: { go: (tab: string) => void }) {
   const { kid, isParent } = useApp(), { t, money } = useT();
   const [adding, setAdding] = useState<JarId | 'any' | null>(null), [openJar, setOpenJar] = useState<JarId | null>(null);
   const [goalModal, setGoalModal] = useState(false), [fund, setFund] = useState<string | null>(null);
@@ -32,14 +33,15 @@ export default function Jars() {
             </button>
           ))}
         </div>
+        <div className="row between"><small className="note">🤖 {t(kid.autoInvest ? 'ai.on' : 'ai.off')}</small><Button kind="ghost" onClick={() => go('invest')}>{t('ai.inPf')}</Button></div>
       </Card>
       <Card>
         <div className="row between"><H>{t('jars.history')}{openJar ? ` · ${t('jar.' + openJar)}` : ''}</H></div>
         {list.length === 0 ? <p className="muted">{t('txn.empty')}</p> : list.slice(0, 40).map((x) => (
           <div key={x.id} className="txn">
-            <span className="em">{CATS[x.cat]}</span><div className="grow"><b>{x.note || t('cat.' + x.cat)}</b><small>{x.date} · {JAR_EMOJI[x.jar]} {t('jar.' + x.jar)}</small></div>
+            <span className="em">{CATS[x.cat]}</span><div className="grow"><b>{x.note || t('cat.' + x.cat)}</b><small>{x.autoFrom !== undefined && <>{t('ai.chip')} · </>}{x.date} · {JAR_EMOJI[x.jar]} {t('jar.' + x.jar)}</small></div>
             <span className={x.type === 'in' ? 'good' : ''}>{x.type === 'in' ? '+' : '−'}{money(x.amount)}</span>
-            <button className="x" aria-label={t('common.delete')} onClick={() => actions.setKid((k) => ({ ...k, txns: k.txns.filter((y) => y.id !== x.id) }))}>✕</button>
+            {x.cat === 'invest' ? <span className="x" title={t(x.autoFrom !== undefined ? 'ai.lock' : 'mn.investLock')} aria-label={t('mn.investLock')}>🔒</span> : <button className="x" aria-label={t('common.delete')} onClick={() => actions.removeTxn(x.id)}>✕</button>}
           </div>
         ))}
       </Card>
@@ -50,8 +52,9 @@ export default function Jars() {
             <Field label={t('jars.allowance')}><NumInput value={kid.allowance} onChange={(n) => actions.setKid((k) => ({ ...k, allowance: n }))} /></Field>
             <div className="split">{JARS.map((j) => <Field key={j} label={`${JAR_EMOJI[j]} ${t('jar.' + j)} %`}><NumInput value={kid.split[j]} onChange={(n) => setSplit(j, n)} /></Field>)}</div>
             {!splitValid(kid.split) && <p className="err">{t('jars.splitBad', { n: splitTotal(kid.split) })}</p>}
+            <AutoToggle />
           </>
-        ) : <p className="muted">{t('common.parentOnly')} · {money(kid.allowance)}</p>}
+        ) : <><p className="muted">{t('common.parentOnly')} · {money(kid.allowance)}</p><AutoToggle /></>}
       </Card>
       <Card>
         <div className="row between"><H>🎯 {t('goal.title')}</H><Button onClick={() => setGoalModal(true)}>＋ {t('goal.new')}</Button></div>

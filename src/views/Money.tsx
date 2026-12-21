@@ -14,7 +14,7 @@ import Scan from './Scan';
 export default function Money() {
   const { kid } = useApp(), { t, money, lang } = useT();
   const [scan, setScan] = useState(false), [adding, setAdding] = useState(false), [editing, setEditing] = useState<Txn | null>(null);
-  const [f, setF] = useState<TxnFilter>(NO_FILTER), [sure, setSure] = useState<string | null>(null), [undo, setUndo] = useState<{ txn: Txn; at: number } | null>(null);
+  const [f, setF] = useState<TxnFilter>(NO_FILTER), [sure, setSure] = useState<string | null>(null), [undo, setUndo] = useState<{ txn: Txn; at: number; hadAuto: boolean } | null>(null);
   const timers = useRef<{ sure?: number; undo?: number }>({});
   useEffect(() => () => { clearTimeout(timers.current.sure); clearTimeout(timers.current.undo); }, []);
   const label = (c: CatId) => t('cat.' + c);
@@ -22,15 +22,12 @@ export default function Money() {
   const groups = groupByMonth(list), set = (p: Partial<TxnFilter>) => setF((x) => ({ ...x, ...p }));
   const del = (x: Txn) => {
     if (sure !== x.id) { setSure(x.id); clearTimeout(timers.current.sure); timers.current.sure = window.setTimeout(() => setSure(null), 3000); return; }
-    const at = kid.txns.findIndex((y) => y.id === x.id);
-    setSure(null); setUndo({ txn: x, at });
-    actions.setKid((k) => ({ ...k, txns: k.txns.filter((y) => y.id !== x.id) }));
+    setSure(null); setUndo(actions.removeTxn(x.id));
     clearTimeout(timers.current.undo); timers.current.undo = window.setTimeout(() => setUndo(null), 5000);
   };
   const restore = () => {
     if (!undo) return;
-    const { txn, at } = undo;
-    actions.setKid((k) => { const a = [...k.txns]; a.splice(Math.min(at, a.length), 0, txn); return { ...k, txns: a }; });
+    actions.restoreTxn(undo);
     setUndo(null); clearTimeout(timers.current.undo);
   };
   if (scan) return <div className="stack"><Button kind="ghost" onClick={() => setScan(false)}>← {t('common.back')}</Button><Scan /></div>;
@@ -57,9 +54,9 @@ export default function Money() {
           <div className="row month-tot"><span className="good">{t('mn.in')} +{money(g.in, true)}</span><span className="bad">{t('mn.out')} −{money(g.out, true)}</span></div>
           {g.items.map((x) => (
             <div key={x.id} className="txn">
-              <button type="button" className="txn-main" disabled={x.cat === 'invest'} title={x.cat === 'invest' ? t('mn.investLock') : undefined} onClick={() => setEditing(x)} aria-label={`${t('common.edit')}: ${x.note || label(x.cat)}`}>
+              <button type="button" className="txn-main" disabled={x.cat === 'invest'} title={x.cat === 'invest' ? t(x.autoFrom !== undefined ? 'ai.lock' : 'mn.investLock') : undefined} onClick={() => setEditing(x)} aria-label={`${t('common.edit')}: ${x.note || label(x.cat)}`}>
                 <span className="em">{CATS[x.cat]}</span>
-                <span className="grow"><b>{x.note || label(x.cat)}</b><small><span className="jchip" style={{ background: JAR_COLOR[x.jar] }}>{JAR_EMOJI[x.jar]} {t('jar.' + x.jar)}</span> {fmtShort(x.date, lang)}{x.cat === 'invest' && pfById(kid, x.portfolioId) && <> · {pfById(kid, x.portfolioId)!.emoji} {pfById(kid, x.portfolioId)!.name}</>}</small></span>
+                <span className="grow"><b>{x.note || label(x.cat)}</b><small>{x.autoFrom !== undefined && <><span className="jchip auto">{t('ai.chip')}</span> </>}<span className="jchip" style={{ background: JAR_COLOR[x.jar] }}>{JAR_EMOJI[x.jar]} {t('jar.' + x.jar)}</span> {fmtShort(x.date, lang)}{x.cat === 'invest' && pfById(kid, x.portfolioId) && <> · {pfById(kid, x.portfolioId)!.emoji} {pfById(kid, x.portfolioId)!.name}</>}</small></span>
                 <span className={x.type === 'in' ? 'good' : 'bad'}>{x.type === 'in' ? '+' : '−'}{money(x.amount)}</span>
               </button>
               {x.cat === 'invest' ? <span className="x" title={t('mn.investLock')} aria-label={t('mn.investLock')}>🔒</span> : <button type="button" className={`x ${sure === x.id ? 'sure' : ''}`} aria-label={sure === x.id ? t('mn.sure') : t('common.delete')} onClick={() => del(x)}>{sure === x.id ? t('mn.sure') : '✕'}</button>}

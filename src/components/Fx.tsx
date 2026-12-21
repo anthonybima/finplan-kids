@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useFx, type FxKind } from '../lib/fx';
+import { useFx, useToast, type FxKind } from '../lib/fx';
 import { Mascot } from './Mascot';
 import { useApp } from '../lib/store';
 const COLORS = ['#ff5d8f', '#ffb454', '#5cc8ff', '#7ddc8c', '#b79cff', '#ffd84d'];
@@ -34,4 +34,12 @@ export function FxHost() {
   const { theme } = useApp();
   if (!ev) return null;
   return <>{ev.k === 'celebrate' && <Confetti key={'c' + ev.n} />}{theme.mascot !== 'none' && <div key={ev.n} className={`pip-toast ${ev.k}`} aria-hidden><Mascot mood={ev.k === 'celebrate' ? 'celebrate' : 'worried'} size={96} tappable={false} /></div>}</>;
+}
+
+/** App messages (e.g. "went into My portfolio"). Mount once. */
+export function ToastHost() {
+  const [m, setM] = useState<{ msg: string; n: number } | null>(null);
+  useToast((msg) => setM((x) => ({ msg, n: (x?.n ?? 0) + 1 })));
+  useEffect(() => { if (!m) return; const t = setTimeout(() => setM(null), 3400); return () => clearTimeout(t); }, [m]);
+  return m ? <div key={m.n} className="toast-bar" role="status">{m.msg}</div> : null;
 }

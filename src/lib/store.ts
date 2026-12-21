@@ -2,9 +2,13 @@ import { useSyncExternalStore } from 'react';
 import { migrateKid, newKid } from './kid';
 import { SEED_MACRO } from './advisor';
 import { migrateTheme, themeOf } from './themes';
-import { detectLang } from './money';
+import { detectLang, formatMoney } from './money';
+import { translate } from './i18n';
+import { fx, toast } from './fx';
+import * as ai from './autoinvest';
+import { planMix } from './portfolio';
 import { today } from './format';
-import type { Global, Kid, Profile } from './types';
+import { KINDS, type Global, type Kid, type Profile, type Txn } from './types';
 
 const GK = 'fpk:v1:global', KK = (id: string) => `fpk:v1:kid:${id}`;
 export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
@@ -68,7 +72,27 @@ export const useStore = () => useSyncExternalStore((f) => { subs.add(f); return 
 /** Soft parent lock (not real security: it keeps little hands off the settings). */
 export const hashPin = (pin: string) => { let h = 5381; for (const c of 'fpk:' + pin) h = ((h * 33) ^ c.charCodeAt(0)) >>> 0; return h.toString(36); };
 
+/** Run an auto-invest-aware change on the active kid; if money moved into My portfolio, celebrate + say so. Returns the amount moved. */
+function runAuto(fn: (k: Kid, c: ai.AutoCtx) => { kid: Kid; moved: number }): number {
+  let moved = 0, lang = state.g.lang;
+  set((s) => {
+    const i = s.g.activeId, k = s.kids[i], names = Object.fromEntries(KINDS.map((x) => [x, translate(s.g.lang, 'pf.ex.' + x)])) as ai.AutoCtx['names'];
+    const r = fn(k, { mix: planMix(k, s.g.macro), names, newId: uid }); moved = r.moved; lang = s.g.lang;
+    return { ...s, kids: { ...s.kids, [i]: r.kid } };
+  });
+  if (moved > 0) { toast(translate(lang, 'ai.toast', { a: formatMoney(moved, lang) })); fx('celebrate'); }
+  return moved;
+}
+
 export const actions = {
+  /** Money in/out added by hand, from a scan or anywhere: income auto-invests. */
+  addTxns: (txns: Txn[]) => runAuto((k, c) => ai.addTxns(k, txns, c)),
+  editTxn: (t: Txn) => runAuto((k, c) => ai.editTxn(k, t, c)),
+  /** Delete a txn (an income one takes its auto-invest back). Returns what an undo needs. */
+  removeTxn: (id: string) => { const at = state.kids[state.g.activeId].txns.findIndex((t) => t.id === id), txn = state.kids[state.g.activeId].txns[at]; let hadAuto = false; set((s) => { const i = s.g.activeId, r = ai.removeTxn(s.kids[i], id); hadAuto = r.hadAuto; return { ...s, kids: { ...s.kids, [i]: r.kid } }; }); return { txn, at, hadAuto }; },
+  restoreTxn: (u: { txn: Txn; at: number; hadAuto: boolean }) => runAuto((k, c) => ai.restoreTxn(k, u.txn, u.at, u.hadAuto, c)),
+  /** Move what the Invest jar holds into My portfolio now. */
+  catchUp: (date: string) => runAuto((k, c) => ai.catchUp(k, date, c)),
   setG: (p: Partial<Global>) => set((s) => ({ ...s, g: { ...s.g, ...p } })),
   setKid: (fn: (k: Kid) => Kid, id?: string) => set((s) => { const i = id ?? s.g.activeId; return { ...s, kids: { ...s.kids, [i]: fn(s.kids[i]) } }; }),
   setParent: (parent: boolean) => set((s) => ({ ...s, parent })),

@@ -42,7 +42,7 @@ export default function Scan() {
   const unlock = () => { const pw = pdfPw, f = locked!.f; setPdfPw(''); void run(() => readPdf(f, pw)); };
   const upd = (id: string, p: Partial<Draft>) => setDrafts((d) => d && d.map((x) => (x.id === id ? { ...x, ...p } : x)));
   const keep = drafts?.filter((d) => d.keep) ?? [];
-  const save = () => { actions.setKid((k) => ({ ...k, txns: [...keep.map(draftToTxn), ...k.txns] })); setSaved(t('scan.saved', { n: keep.length })); fx('celebrate'); setDrafts(null); setInfo(''); };
+  const save = () => { actions.addTxns(keep.map(draftToTxn)); setSaved(t('scan.saved', { n: keep.length })); fx('celebrate'); setDrafts(null); setInfo(''); };
   return (
     <div className="stack">
       <Card>

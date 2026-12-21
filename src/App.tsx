@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { applyTheme } from './lib/themes';
 import { useApp } from './lib/store';
-import { FxHost, Particles } from './components/Fx';
+import { FxHost, Particles, ToastHost } from './components/Fx';
 import { Mascot } from './components/Mascot';
 import Home from './views/Home';
 import Jars from './views/Jars';
@@ -23,9 +23,9 @@ export default function App() {
     <div className="app" data-scrolled={scrolled}>
       <div className="aurora" aria-hidden />
       <Particles />
-      <FxHost />
+      <FxHost /><ToastHost />
       <header className="top">{theme.mascot !== 'none' && <Mascot mood="wave" size={scrolled ? 26 : 34} tappable={false} />}<span>{t('app.name')}</span></header>
-      <main key={tab} className="page">{tab === 'jars' ? <Jars /> : tab === 'money' ? <Money /> : tab === 'invest' ? <Invest /> : tab === 'me' ? <Me /> : <Home go={setTab} />}</main>
+      <main key={tab} className="page">{tab === 'jars' ? <Jars go={setTab} /> : tab === 'money' ? <Money /> : tab === 'invest' ? <Invest /> : tab === 'me' ? <Me /> : <Home go={setTab} />}</main>
       <nav className="tabs" style={{ ['--i' as string]: idx }}>
         <i className="ind" aria-hidden />
         {TABS.map(([id, e]) => <button key={id} className={tab === id ? 'on' : ''} aria-current={tab === id} onClick={() => { setTab(id); window.scrollTo(0, 0); }}><span key={tab === id ? 'a' : 'b'}>{id === 'me' ? theme.icon : e}</span>{t('tab.' + id)}</button>)}

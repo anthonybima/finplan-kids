@@ -17,8 +17,8 @@ export function TxnModal({ jar: j0, edit, onClose }: { jar?: JarId; edit?: Txn; 
   const submit = () => {
     if (!(amount > 0)) return setErr(true);
     const txn: Txn = { ...edit, id: edit?.id ?? uid(), date, amount, type, jar: type === 'in' ? edit?.jar ?? 'spend' : jar, cat, note: note.trim() };
-    if (edit) { actions.setKid((k) => ({ ...k, txns: k.txns.map((x) => (x.id === edit.id ? txn : x)) })); return onClose(); }
-    actions.setKid((k) => ({ ...k, txns: [txn, ...k.txns] }));
+    if (edit) { actions.editTxn(txn); return onClose(); }
+    actions.addTxns([txn]);
     fx(type === 'out' && anyOver(jarStates({ ...kid, txns: [txn, ...kid.txns] }, monthKey(date))) ? 'worry' : 'celebrate');
     onClose();
   };

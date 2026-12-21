@@ -1,9 +1,9 @@
 import { Mascot, type Mood } from '../components/Mascot';
 import { Jar } from '../components/Jar';
 import { Bar, Card, H, Money } from '../components/ui';
-import { anyOver, goalPct, jarStates, totalMoney } from '../lib/jars';
+import { anyOver, goalPct, jarStates } from '../lib/jars';
 import { monthKey, today } from '../lib/format';
-import { totalValue } from '../lib/portfolio';
+import { netWorth } from '../lib/portfolio';
 import { useApp } from '../lib/store';
 import { useT } from '../lib/useT';
 import { JAR_COLOR, JAR_EMOJI } from '../lib/types';
@@ -23,7 +23,7 @@ export default function Home({ go }: { go: (tab: string) => void }) {
           <h1>{t('home.hi', { name: profile.name })}</h1>
           <p className="muted">{over ? t('home.moodOver') : recent ? t('home.moodGoal') : t('home.moodOk')}</p>
           <div className="label">{t('home.total')}</div>
-          <div className="big-money"><Money n={totalMoney(js, kid.goals) + totalValue(kid)} /></div>
+          <div className="big-money"><Money n={netWorth(kid, today())} /></div>
         </div>
       </Card>
       <Card onClick={() => go('jars')} className="tap">

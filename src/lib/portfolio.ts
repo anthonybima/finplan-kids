@@ -1,8 +1,9 @@
 import { advise, normalise, type Alloc, type Reason } from './advisor';
 import { monthKey } from './format';
-import { jarStates } from './jars';
+import { jarStates, totalMoney } from './jars';
 import { etaMonths, project, type ProjArgs } from './projection';
-import { KINDS, type Holding, type Kid, type Kind, type Macro, type Portfolio, type Txn } from './types';
+import { JARS, KINDS, type Holding, type JarId, type Kid, type Kind, type Macro, type Portfolio, type Txn } from './types';
+import { MAIN_PF } from './kid';
 
 export type PfError = 'amount' | 'jar' | 'holding' | 'missing' | 'last' | 'notEmpty';
 export type PfResult = { ok: true; kid: Kid } | { ok: false; error: PfError };
@@ -21,7 +22,18 @@ export const mixOf = (hs: Holding[]): Alloc => (portfolioValue(hs) > 0 ? normali
 /** Holdings of one portfolio, or of all of them. */
 export const holdingsOf = (k: Kid, sel: string = ALL): Holding[] => (sel === ALL ? k.portfolios.flatMap((p) => p.holdings) : k.portfolios.find((p) => p.id === sel)?.holdings ?? []);
 export const pfById = (k: Kid, id: string | undefined) => k.portfolios.find((p) => p.id === id);
+/** "My portfolio": where the jars' cash shows and auto-invest lands (falls back to the first one if it was deleted). */
+export const mainPf = (k: Kid): Portfolio => pfById(k, MAIN_PF) ?? k.portfolios[0];
+/** What each jar holds right now (this month's money left). */
+export const jarCash = (k: Kid, date: string): Record<JarId, number> => Object.fromEntries(jarStates(k, monthKey(date)).map((j) => [j.jar, j.left])) as Record<JarId, number>;
+export const jarsTotal = (k: Kid, date: string) => JARS.reduce((a, j) => a + jarCash(k, date)[j], 0);
+/** Jar cash counted in a scope: once, in My portfolio and in "all"; never in another portfolio. */
+export const cashIn = (k: Kid, sel: string, date: string) => (sel === ALL || sel === mainPf(k).id ? jarsTotal(k, date) : 0);
+/** Pip's recommended mix for My portfolio (its own horizon, else the kid's). */
+export const planMix = (k: Kid, macro: Macro): Alloc => advise(macro, mainPf(k).horizon ?? k.horizon, k.quiz).alloc;
 export const totalValue = (k: Kid) => portfolioValue(holdingsOf(k));
+/** Everything the kid has: jars + goals + investments, each counted once (money moving jar → portfolio never changes it). */
+export const netWorth = (k: Kid, date: string) => totalMoney(jarStates(k, monthKey(date)), k.goals) + totalValue(k);
 /** Value, cost and gain of a holdings list: one object for any scope. */
 export const statsOf = (hs: Holding[]) => ({ value: portfolioValue(hs), invested: sumBy(hs, (h) => h.invested), gain: sumBy(hs, gainOf) });
 /** 0..1 progress of a portfolio towards its target (0 when it has none). */
@@ -33,13 +45,19 @@ const mapHolding = (k: Kid, pid: string, hid: string, f: (h: Holding) => Holding
   return txn ? { ...next, txns: [{ ...txn, portfolioId: pid }, ...next.txns] } : next;
 };
 const find = (k: Kid, pid: string, hid: string) => pfById(k, pid)?.holdings.find((h) => h.id === hid);
+/** Money into / out of a holding (no txn): out shrinks cost in proportion and never goes below 0. */
+export const grow = (k: Kid, pid: string, hid: string, amount: number, date: string): Kid => mapHolding(k, pid, hid, (h) => ({ ...h, invested: h.invested + amount, value: h.value + amount, updated: date }));
+export const shrink = (k: Kid, pid: string, hid: string, amount: number): Kid => mapHolding(k, pid, hid, (h) => {
+  const take = Math.min(Math.max(0, amount), h.value), keep = h.value > 0 ? (h.value - take) / h.value : 0;
+  return { ...h, invested: h.invested * keep, value: h.value - take };
+});
 
 /** Buy / put in: money leaves the Invest jar (a money-out with category 'invest', tagged with the portfolio) and the holding grows. Never more than the Invest jar holds. */
 export function putIn(k: Kid, pid: string, hid: string, amount: number, date: string, txnId: string, note: string): PfResult {
   if (!find(k, pid, hid)) return { ok: false, error: 'missing' };
   if (!(amount > 0)) return { ok: false, error: 'amount' };
   if (amount > investLeft(k, date)) return { ok: false, error: 'jar' };
-  return { ok: true, kid: mapHolding(k, pid, hid, (h) => ({ ...h, invested: h.invested + amount, value: h.value + amount, updated: date }), { id: txnId, date, amount, type: 'out', jar: 'invest', cat: 'invest', note }) };
+  return { ok: true, kid: mapHolding(grow(k, pid, hid, amount, date), pid, hid, (h) => h, { id: txnId, date, amount, type: 'out', jar: 'invest', cat: 'invest', note }) };
 }
 /** Take out: value moves back into the Save jar (a direct money-in). Cost basis shrinks in proportion. Never more than that holding is worth. */
 export function takeOut(k: Kid, pid: string, hid: string, amount: number, date: string, txnId: string, note: string): PfResult {
@@ -66,11 +84,11 @@ export function deletePortfolio(k: Kid, pid: string, moveTo?: string): PfResult 
   return { ok: true, kid: { ...base, portfolios: base.portfolios.filter((x) => x.id !== pid), txns: dest ? base.txns.map((x) => (x.portfolioId === pid ? { ...x, portfolioId: dest.id } : x)) : base.txns } };
 }
 
-/** Projection inputs for one portfolio or for ALL. A single portfolio gets an equal share of the Invest jar's monthly money; its total is just its own value. */
+/** Projection inputs for one portfolio or for ALL. With auto-invest on, My portfolio gets the whole Invest share and the others only what is put in by hand (0 assumed); with it off, an equal share each; its total is just its own value. */
 export function projArgs(k: Kid, macro: Macro, sel: string, date: string): ProjArgs {
   const p = sel === ALL ? undefined : pfById(k, sel), save = Math.max(0, jarStates(k, monthKey(date)).find((j) => j.jar === 'save')?.left ?? 0);
   if (!p) return { start: { save, buckets: bucketValues(holdingsOf(k)) }, allowance: k.allowance, split: k.split, inputs: k.proj, mix: advise(macro, k.horizon, k.quiz).alloc, goalNeeds: k.goals.filter((x) => !x.done).map((x) => x.target - x.saved) };
-  return { start: { save: 0, buckets: bucketValues(p.holdings) }, allowance: k.allowance, split: { spend: 0, save: 0, share: 0, invest: k.split.invest }, inputs: k.proj, mix: advise(macro, p.horizon ?? k.horizon, k.quiz).alloc, investShare: 1 / Math.max(1, k.portfolios.length) };
+  return { start: { save: 0, buckets: bucketValues(p.holdings) }, allowance: k.allowance, split: { spend: 0, save: 0, share: 0, invest: k.split.invest }, inputs: k.proj, mix: advise(macro, p.horizon ?? k.horizon, k.quiz).alloc, investShare: k.autoInvest ? (p.id === mainPf(k).id ? 1 : 0) : 1 / Math.max(1, k.portfolios.length) };
 }
 /** Months until a portfolio reaches its target (0 = there; null = no target, or not within 10 years). */
 export function targetEta(k: Kid, p: Portfolio, macro: Macro, date: string): number | null {

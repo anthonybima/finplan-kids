@@ -74,7 +74,7 @@ test('add / edit / delete portfolios: empty deletes, non-empty needs a destinati
 });
 test('ETA to target: reached → 0, grows with monthly Invest money, shared between portfolios, null without target or contributions', () => {
   const noRate = { ...newKid().proj, rates: { cash: 0, bonds: 0, stocks: 0 }, raise: 0, years: 3 };
-  const mk = (ps: Portfolio[], split = { spend: 50, save: 30, share: 10, invest: 10 }): Kid => ({ ...newKid(), allowance: 100000, split, proj: noRate, portfolios: ps });
+  const mk = (ps: Portfolio[], split = { spend: 50, save: 30, share: 10, invest: 10 }): Kid => ({ ...newKid(), allowance: 100000, split, proj: noRate, portfolios: ps, autoInvest: false }); // auto-invest off: Invest money is shared equally
   const one = mk([pf('p', [h({ value: 20000 })], { target: 50000 })]);
   assert.equal(targetEta(one, one.portfolios[0], SEED_MACRO, D), 3); // 20.000 + 10.000 × 3 months, no growth
   const two = mk([pf('p', [h({ value: 20000 })], { target: 50000 }), pf('q')]);
@@ -86,7 +86,7 @@ test('ETA to target: reached → 0, grows with monthly Invest money, shared betw
   assert.equal(targetPct(one.portfolios[0]), 0.4); assert.equal(targetPct(pf('x')), 0);
 });
 test('projection scope: one portfolio projects only its own money; ALL matches the whole kid', () => {
-  const k = kid([pf('a', [h({ id: '1', kind: 'cash', value: 1000 })]), pf('b', [h({ id: '2', kind: 'stocks', value: 3000 })], { horizon: 'long' })]);
+  const k = { ...kid([pf('a', [h({ id: '1', kind: 'cash', value: 1000 })]), pf('b', [h({ id: '2', kind: 'stocks', value: 3000 })], { horizon: 'long' })]), autoInvest: false };
   const all = projArgs(k, SEED_MACRO, ALL, D), a = projArgs(k, SEED_MACRO, 'a', D), b = projArgs(k, SEED_MACRO, 'b', D);
   assert.deepEqual(all.start.buckets, { cash: 1000, bonds: 0, stocks: 3000 }); assert.deepEqual(a.start.buckets, { cash: 1000, bonds: 0, stocks: 0 });
   assert.equal(a.investShare, 0.5); assert.equal(a.start.save, 0);

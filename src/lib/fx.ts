@@ -53,3 +53,11 @@ export function useFx(cb: (k: FxKind) => void) {
   const ref = useRef(cb); ref.current = cb;
   useEffect(() => { const f = (e: Event) => ref.current((e as CustomEvent<FxKind>).detail); window.addEventListener(EV, f); return () => window.removeEventListener(EV, f); }, []);
 }
+
+const TOAST = 'fpk:toast';
+/** A short message at the top of the screen (<ToastHost/> shows it). */
+export const toast = (msg: string) => window.dispatchEvent(new CustomEvent(TOAST, { detail: msg }));
+export function useToast(cb: (msg: string) => void) {
+  const ref = useRef(cb); ref.current = cb;
+  useEffect(() => { const f = (e: Event) => ref.current((e as CustomEvent<string>).detail); window.addEventListener(TOAST, f); return () => window.removeEventListener(TOAST, f); }, []);
+}
