@@ -17,22 +17,29 @@ export default function Scan() {
   const { kid, g, isParent } = useApp(), { t, money, lang } = useT();
   const [mode, setMode] = useState<Mode>('file'), [text, setText] = useState(''), [busy, setBusy] = useState(false), [msg, setMsg] = useState(''), [saved, setSaved] = useState('');
   const [drafts, setDrafts] = useState<Draft[] | null>(null), [info, setInfo] = useState(''), file = useRef<HTMLInputElement>(null);
+  // A locked PDF waits here while its password is typed in. The password is only used on this device to open the file: never stored or sent.
+  const lockedRef = useRef(false);
+  const [locked, setLockedState] = useState<{ f: File; wrong: boolean } | null>(null), [pdfPw, setPdfPw] = useState(''), [showPw, setShowPw] = useState(false);
   const fail = (e: any) => setMsg(e?.message === 'nokey' ? t('scan.needKey') : e?.message === 'badkey' ? t('scan.badKey') : e?.kind === 'need' || e?.kind === 'wrong' ? t('scan.pdfPass') : t('scan.err', { e: e?.message || e }));
   const finish = (rows: StRow[], skipped = 0) => {
     const d = toDrafts(rows, kid.txns, uid);
     setDrafts(d); setSaved(''); setInfo(d.length ? t('scan.found', { n: d.length, d: d.filter((x) => x.dup).length, s: skipped }) : t('scan.none'));
   };
-  const run = async (fn: () => Promise<StRow[]>) => { setBusy(true); setMsg(''); try { finish(await fn()); } catch (e) { fail(e); } finally { setBusy(false); } };
+  const run = async (fn: () => Promise<StRow[]>) => { setBusy(true); setMsg(''); setInfo(''); try { const rows = await fn(); if (rows.length || !lockedRef.current) finish(rows); } catch (e) { fail(e); } finally { setBusy(false); } };
   const onFiles = (files: File[]) => run(async () => {
     if (!files.length) return [];
     if (mode === 'photo') return readWithClaude(g.apiKey, files, lang);
     const f = files[0];
-    if (/\.pdf$/i.test(f.name) || f.type === 'application/pdf') {
-      const { pdfText } = await import('../lib/pdfText'); // pdf.js loads only when needed
-      return rowsFromLines(flatPages((await pdfText(f)).pages));
-    }
+    if (/\.pdf$/i.test(f.name) || f.type === 'application/pdf') return readPdf(f);
     return rowsFromSheet(await readFile(f));
   });
+  function setLocked(v: { f: File; wrong: boolean } | null) { lockedRef.current = !!v; setLockedState(v); }
+  async function readPdf(f: File, password?: string): Promise<StRow[]> {
+    const { pdfText, PdfPasswordError } = await import('../lib/pdfText'); // pdf.js loads only when needed
+    try { const rows = rowsFromLines(flatPages((await pdfText(f, password)).pages)); setLocked(null); return rows; }
+    catch (e) { if (e instanceof PdfPasswordError) { setLocked({ f, wrong: e.kind === 'wrong' }); return []; } throw e; }
+  }
+  const unlock = () => { const pw = pdfPw, f = locked!.f; setPdfPw(''); void run(() => readPdf(f, pw)); };
   const upd = (id: string, p: Partial<Draft>) => setDrafts((d) => d && d.map((x) => (x.id === id ? { ...x, ...p } : x)));
   const keep = drafts?.filter((d) => d.keep) ?? [];
   const save = () => { actions.setKid((k) => ({ ...k, txns: [...keep.map(draftToTxn), ...k.txns] })); setSaved(t('scan.saved', { n: keep.length })); fx('celebrate'); setDrafts(null); setInfo(''); };
@@ -52,6 +59,20 @@ export default function Scan() {
             <input ref={file} type="file" hidden multiple={mode === 'photo'} accept={mode === 'photo' ? 'image/*,application/pdf' : '.csv,.xlsx,.xls,.pdf,.txt'} onChange={(e) => { const f = [...(e.target.files || [])]; e.target.value = ''; void onFiles(f); }} />
             <Button big disabled={busy || (mode === 'photo' && !canUseClaude(g.apiKey))} onClick={() => file.current?.click()}>{busy ? t('scan.reading') : `📂 ${t('scan.pickFile')}`}</Button>
           </>
+        )}
+        {locked && (
+          <form className="stack" onSubmit={(e) => { e.preventDefault(); if (pdfPw) unlock(); }}>
+            <p><b>🔐 {t('scan.pdfLocked', { f: locked.f.name })}</b></p>
+            <label className="field"><span>{t('scan.pdfPwLabel')}</span>
+              <div className="pw-wrap">
+                <input type={showPw ? 'text' : 'password'} value={pdfPw} autoFocus autoComplete="off" autoCapitalize="off" spellCheck={false} name="pdf-password" onChange={(e) => setPdfPw(e.target.value)} />
+                <button type="button" className="pw-eye" aria-label={showPw ? t('auth.hide') : t('auth.show')} onClick={() => setShowPw(!showPw)}>{showPw ? '🙈' : '👀'}</button>
+              </div>
+            </label>
+            {locked.wrong && <p className="err" role="alert">{t('scan.pdfWrong')}</p>}
+            <p className="muted">💡 {t('scan.pdfPwHint')}<br />🔒 {t('scan.pdfPwNote')}</p>
+            <div className="row"><Button big type="submit" disabled={busy || !pdfPw}>{busy ? t('scan.reading') : `🔓 ${t('scan.pdfOpen')}`}</Button><Button type="button" kind="ghost" onClick={() => { setLocked(null); setPdfPw(''); }}>{t('common.cancel')}</Button></div>
+          </form>
         )}
         {msg && <p className="err">{msg}</p>}
         {saved && <p className="good">🎉 {saved}</p>}
