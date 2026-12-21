@@ -30,7 +30,7 @@ const TRUST_PROXY = process.env.TRUST_PROXY === '1';
 const AUTH_MAX = Number(process.env.RATE_AUTH_MAX) || 10, AUTH_WINDOW = 15 * 60e3;
 const SIGNUP_MAX = Number(process.env.RATE_SIGNUP_MAX) || 5, SIGNUP_WINDOW = 60 * 60e3;
 const LOCK_AFTER = 5, LOCK_MS = 15 * 60e3;
-const ABSOLUTE_MS = 30 * 864e5, IDLE_MS = 7 * 864e5;
+const ABSOLUTE_MS = 30 * 864e5, IDLE_MS = (Number(process.env.SESSION_IDLE_MIN) || 15) * 60e3; // signed out after 15 min without activity
 const MAX_DATA = 5 * 1024 * 1024;
 const SCRYPT = { N: 2 ** 15, r: 8, p: 1, maxmem: 96 * 1024 * 1024 };
 const COOKIE = 'fk_session';

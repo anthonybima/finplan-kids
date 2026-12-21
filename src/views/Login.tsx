@@ -58,6 +58,7 @@ export default function Login() {
     if (!pw) return;
     void go(() => (up ? signUp(mail, pw) : signIn(mail, pw)));
   };
+  useEffect(() => { try { if (sessionStorage.getItem('fk_idle_out')) { sessionStorage.removeItem('fk_idle_out'); setErr(t('auth.idleOut')); } } catch { /* */ } }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (a.status === 'offline') setErr(t('auth.offline')); }, [a.status]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="auth">

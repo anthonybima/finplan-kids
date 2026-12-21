@@ -168,18 +168,37 @@ async function flush() {
   } finally { saving = false; }
 }
 
-/* ------------------------------------------------------------------ app lock: 5 min in background or 15 min idle */
-const BG_MS = 5 * 60e3, IDLE_MS = 15 * 60e3;
-let lastActive = Date.now(), hiddenAt = 0, lockTimer: ReturnType<typeof setInterval> | undefined, lockEvents: (() => void) | undefined;
+/* ------------------------------------------------------------------ app lock + auto sign-out
+   Lock after 5 min in the background (Face ID / fingerprint unlocks).
+   Sign out after 15 min without activity: the server ends the session at the same time (SESSION_IDLE_MIN),
+   so it also holds when the tab is closed or the phone sleeps. Activity pings the server at most every 4 min. */
+const BG_MS = 5 * 60e3, IDLE_MS = 15 * 60e3, WARN_MS = IDLE_MS - 60e3, PING_MS = 4 * 60e3;
+let lastActive = Date.now(), lastPing = Date.now(), warned = false, hiddenAt = 0, lockTimer: ReturnType<typeof setInterval> | undefined, lockEvents: (() => void) | undefined;
 export function lockNow() { if (A.status === 'in') upd({ locked: true }); }
+async function idleSignOut() {
+  try { if (dirty) await flush(); } catch { /* keep going: the pending marker keeps unsynced edits for next time */ }
+  try { sessionStorage.setItem('fk_idle_out', '1'); } catch { /* */ }
+  await signOut();
+}
 function startLockWatch() {
-  stopLockWatch(); lastActive = Date.now();
-  const act = () => { lastActive = Date.now(); };
-  const vis = () => { if (document.visibilityState === 'hidden') hiddenAt = Date.now(); else { if (hiddenAt && Date.now() - hiddenAt > BG_MS) lockNow(); hiddenAt = 0; lastActive = Date.now(); } };
-  for (const e of ['pointerdown', 'keydown', 'touchstart']) window.addEventListener(e, act, { passive: true });
+  stopLockWatch(); lastActive = lastPing = Date.now(); warned = false;
+  const act = () => {
+    lastActive = Date.now(); warned = false;
+    if (!A.locked && lastActive - lastPing > PING_MS) { lastPing = lastActive; api('GET', '/api/me').catch(() => {}); } // keeps the server session alive while in use
+  };
+  const vis = () => {
+    if (document.visibilityState === 'hidden') { hiddenAt = Date.now(); return; }
+    const away = hiddenAt ? Date.now() - hiddenAt : 0; hiddenAt = 0;
+    if (Date.now() - lastActive > IDLE_MS) void idleSignOut(); else if (away > BG_MS) lockNow();
+  };
+  for (const e of ['pointerdown', 'keydown', 'touchstart', 'wheel']) window.addEventListener(e, act, { passive: true });
   document.addEventListener('visibilitychange', vis);
-  lockTimer = setInterval(() => { if (!A.locked && Date.now() - lastActive > IDLE_MS) lockNow(); }, 15_000);
-  lockEvents = () => { for (const e of ['pointerdown', 'keydown', 'touchstart']) window.removeEventListener(e, act); document.removeEventListener('visibilitychange', vis); };
+  lockTimer = setInterval(() => {
+    const idle = Date.now() - lastActive;
+    if (idle > IDLE_MS) void idleSignOut();
+    else if (idle > WARN_MS && !warned && document.visibilityState === 'visible') { warned = true; toast(say('auth.idleWarn')); }
+  }, 10_000);
+  lockEvents = () => { for (const e of ['pointerdown', 'keydown', 'touchstart', 'wheel']) window.removeEventListener(e, act); document.removeEventListener('visibilitychange', vis); };
 }
 function stopLockWatch() { clearInterval(lockTimer); lockEvents?.(); lockEvents = undefined; }
 export async function unlockWithPassword(pw: string) { await api('POST', '/api/login', { email: A.email, key: await deriveKey(A.email, pw) }); lastActive = Date.now(); upd({ locked: false }); }

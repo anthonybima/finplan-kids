@@ -138,6 +138,16 @@ test('sign-up modes: closed and allow-list', async () => {
   assert.equal((await client(list).call('POST', '/api/signup', { email: 'Mum@Example.com', key: key() })).status, 200);
 });
 
+test('auto sign-out: the session ends after the idle limit (15 min by default; 2 s here)', async () => {
+  const short = await startServer({ SESSION_IDLE_MIN: String(2 / 60), RATE_SIGNUP_MAX: '1000' });
+  const c = client(short);
+  assert.equal((await c.call('POST', '/api/signup', { email: em(), key: key() })).status, 200);
+  assert.equal((await c.call('GET', '/api/me')).status, 200);
+  await new Promise((r) => setTimeout(r, 2600));
+  assert.equal((await c.call('GET', '/api/me')).status, 401);
+  assert.equal((await c.call('GET', '/api/data')).status, 401);
+});
+
 /* ---------------------------------------------------------------- a simulated authenticator (what Face ID / Touch ID / Hello do) */
 const b64u = (b: Buffer) => b.toString('base64url');
 const sha256 = (b: Buffer | string) => crypto.createHash('sha256').update(b).digest();
