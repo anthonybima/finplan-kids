@@ -1,12 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useFx, useToast, type FxKind } from '../lib/fx';
-import { Mascot } from './Mascot';
+import { useFx, useToast } from '../lib/fx';
 import { useApp } from '../lib/store';
 const COLORS = ['#ff5d8f', '#ffb454', '#5cc8ff', '#7ddc8c', '#b79cff', '#ffd84d'];
 
 /** Confetti burst; calls onDone after ~3s. Hidden for prefers-reduced-motion (CSS). */
 export function Confetti({ onDone }: { onDone?: () => void }) {
-  const bits = useMemo(() => Array.from({ length: 48 }, (_, i) => ({ i, left: Math.random() * 100, delay: Math.random() * 0.6, dur: 1.8 + Math.random() * 1.4, c: COLORS[i % COLORS.length], r: Math.random() * 360 })), []);
+  const bits = useMemo(() => Array.from({ length: 26 }, (_, i) => ({ i, left: Math.random() * 100, delay: Math.random() * 0.6, dur: 1.8 + Math.random() * 1.4, c: COLORS[i % COLORS.length], r: Math.random() * 360 })), []);
   useEffect(() => { const t = setTimeout(() => onDone?.(), 3200); return () => clearTimeout(t); }, [onDone]);
   return <div className="confetti" aria-hidden>{bits.map((b) => <i key={b.i} style={{ left: `${b.left}%`, background: b.c, animationDelay: `${b.delay}s`, animationDuration: `${b.dur}s`, transform: `rotate(${b.r}deg)` }} />)}</div>;
 }
@@ -26,14 +25,11 @@ export function UnitPile({ n, label }: { n: number; label: string }) {
   return <div className="fish-pile" aria-label={label}>{Array.from({ length: shown }, (_, i) => <span key={i} className={theme.unit ? 'fish' : 'fish coin-dot'}>{theme.unit}</span>)}</div>;
 }
 
-/** Global celebrate / worry moment: the mascot pops up (confetti when celebrating, shake when worried). Mount once. */
+/** Global celebrate moment: light confetti only. The mascots already on screen react in place (see Mascot). Mount once. */
 export function FxHost() {
-  const [ev, setEv] = useState<{ k: FxKind; n: number } | null>(null);
-  useFx((k) => setEv((e) => ({ k, n: (e?.n ?? 0) + 1 })));
-  useEffect(() => { if (!ev) return; const t = setTimeout(() => setEv(null), ev.k === 'celebrate' ? 3200 : 2200); return () => clearTimeout(t); }, [ev]);
-  const { theme } = useApp();
-  if (!ev) return null;
-  return <>{ev.k === 'celebrate' && <Confetti key={'c' + ev.n} />}{theme.mascot !== 'none' && <div key={ev.n} className={`pip-toast ${ev.k}`} aria-hidden><Mascot mood={ev.k === 'celebrate' ? 'celebrate' : 'worried'} size={96} tappable={false} /></div>}</>;
+  const [n, setN] = useState(0), [on, setOn] = useState(false);
+  useFx((k) => { if (k === 'celebrate') { setN((x) => x + 1); setOn(true); } });
+  return on ? <Confetti key={n} onDone={() => setOn(false)} /> : null;
 }
 
 /** App messages (e.g. "went into My portfolio"). Mount once. */
