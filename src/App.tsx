@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { applyTheme } from './lib/themes';
-import { useApp } from './lib/store';
+import { actions, useApp } from './lib/store';
+import { monthKey, today } from './lib/format';
 import { FxHost, Particles, ToastHost } from './components/Fx';
 import { Mascot } from './components/Mascot';
 import Home from './views/Home';
@@ -13,7 +14,10 @@ import { useT } from './lib/useT';
 const TABS = [['home', '🏠'], ['jars', '🫙'], ['money', '💰'], ['invest', '📈'], ['me', '🙂']] as const;
 
 export default function App() {
-  const [tab, setTab] = useState<string>('home'), { t } = useT(), { theme, lang } = useApp();
+  const [tab, setTab] = useState<string>('home'), { t } = useT(), { theme, lang, kid } = useApp();
+  const [mo, setMo] = useState(monthKey(today()));
+  useEffect(() => { const id = setInterval(() => setMo(monthKey(today())), 60000); return () => clearInterval(id); }, []);
+  useEffect(() => { actions.syncAllowance(); }, [mo, kid]); // allowance → My portfolio, once a month; no-op when nothing changed
   useEffect(() => applyTheme(theme.id), [theme.id]);
   useEffect(() => { document.documentElement.lang = lang === 'zh' ? 'zh-CN' : lang; }, [lang]);
   const [scrolled, setScrolled] = useState(false);

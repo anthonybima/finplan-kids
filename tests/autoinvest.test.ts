@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { addTxns, catchUp, editTxn, removeTxn, restoreTxn, splitByPlan, type AutoCtx } from '../src/lib/autoinvest';
+import { addTxns, catchUp, investByPlan, editTxn, removeTxn, restoreTxn, splitByPlan, type AutoCtx } from '../src/lib/autoinvest';
 import { SEED_MACRO } from '../src/lib/advisor';
 import { migrateKid, newKid } from '../src/lib/kid';
 import { ALL, cashIn, holdingsOf, investLeft, jarsTotal, mainPf, netWorth, planMix, portfolioValue, projArgs, takeOut, totalValue } from '../src/lib/portfolio';
@@ -106,4 +106,31 @@ test('migration: old kids get autoInvest on, a saved off stays off, old income i
   const k = migrateKid(old as never); assert.equal(k.autoInvest, true); assert.equal(k.txns.length, 1); assert.equal(autos(k).length, 0);
   assert.equal(migrateKid({ autoInvest: false } as never).autoInvest, false);
   assert.equal(migrateKid({ autoInvest: 'yes' } as never).autoInvest, true);
+});
+
+test('monthly allowance: invested once per month, keyed; running twice or on a second device adds nothing', async () => {
+  const { syncAllowance, dedupeAllowance } = await import('../src/lib/autoinvest');
+  const k0 = base(), a = syncAllowance(k0, '2026-12-05', ctx(k0));
+  assert.equal(a.moved, 10000); assert.equal(autos(a.kid)[0].autoFrom, 'allowance:2026-12'); assert.equal(portfolioValue(hs(a.kid)), 10000); assert.equal(investLeft(a.kid, D), 0);
+  const again = syncAllowance(a.kid, '2026-12-20', ctx(a.kid)); assert.equal(again.moved, 0); assert.equal(again.kid, a.kid);
+  const dev2 = migrateKid(JSON.parse(JSON.stringify(a.kid))); assert.equal(syncAllowance(dev2, '2026-12-21', ctx(dev2)).moved, 0);
+  // two devices both created it before syncing: the merge keeps one
+  const k1 = { ...a.kid, allowance: 200000 }, second = investByPlan(k1, 10000, D, 'allowance:2026-12', ctx(k1)); // a second device's copy of the same month
+  assert.equal(autos(second.kid).length, 2); assert.equal(portfolioValue(hs(second.kid)), 20000);
+  const fixed = dedupeAllowance(second.kid); assert.equal(autos(fixed).length, 1); assert.equal(portfolioValue(hs(fixed)), 10000);
+  assert.equal(dedupeAllowance(a.kid), a.kid);
+});
+test('monthly allowance: rollover adds the new month only (no back-fill); change mid-month adjusts; off keeps, on starts', async () => {
+  const { syncAllowance } = await import('../src/lib/autoinvest');
+  const k0 = base(), dec = syncAllowance(k0, '2026-12-05', ctx(k0)).kid, jan = syncAllowance(dec, '2027-01-01', ctx(dec));
+  assert.equal(jan.moved, 10000); assert.deepEqual(autos(jan.kid).map((t) => t.autoFrom).sort(), ['allowance:2026-12', 'allowance:2027-01']); assert.equal(portfolioValue(hs(jan.kid)), 20000);
+  assert.equal(syncAllowance(k0, '2027-01-01', ctx(k0)).moved, 10000); assert.equal(autos(syncAllowance(k0, '2027-01-01', ctx(k0)).kid).length, 1); // earlier months are not back-filled
+  const up = syncAllowance({ ...dec, allowance: 200000 }, '2026-12-15', ctx(dec)); // 10% of 200.000
+  assert.equal(portfolioValue(hs(up.kid)), 20000); assert.equal(autos(up.kid).length, 1); assert.equal(autos(up.kid)[0].amount, 20000);
+  const down = syncAllowance({ ...dec, allowance: 50000 }, '2026-12-15', ctx(dec));
+  assert.equal(portfolioValue(hs(down.kid)), 5000); assert.ok(hs(down.kid).every((x) => x.value >= 0 && x.invested >= 0));
+  const zero = syncAllowance({ ...dec, allowance: 0 }, '2026-12-15', ctx(dec)); assert.equal(autos(zero.kid).length, 0); assert.equal(portfolioValue(hs(zero.kid)), 0);
+  const off = syncAllowance({ ...dec, autoInvest: false, allowance: 200000 }, '2026-12-15', ctx(dec)); assert.equal(off.kid.txns, dec.txns); assert.equal(off.moved, 0);
+  const fresh = { ...base(), autoInvest: false }, still = syncAllowance(fresh, '2026-12-05', ctx(fresh)); assert.equal(still.moved, 0);
+  assert.equal(syncAllowance({ ...fresh, autoInvest: true }, '2026-12-05', ctx(fresh)).moved, 10000);
 });

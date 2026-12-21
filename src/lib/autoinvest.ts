@@ -67,3 +67,22 @@ export function editTxn(k: Kid, t: Txn, c: AutoCtx): { kid: Kid; moved: number }
 }
 /** Catch-up: everything the Invest jar holds this month moves into My portfolio by plan. */
 export const catchUp = (k: Kid, date: string, c: AutoCtx) => investByPlan(k, investLeft(k, date), date, '', c);
+
+export const allowanceKey = (month: string) => `allowance:${month}`;
+/** The monthly allowance's Invest share goes into My portfolio once per month (txn keyed `allowance:YYYY-MM`). Re-running is safe; a changed allowance / split adjusts that month's txn (capped by the jar, never below 0). Off: what already happened stays; nothing new starts. */
+export function syncAllowance(k: Kid, date: string, c: AutoCtx): { kid: Kid; moved: number } {
+  const key = allowanceKey(date.slice(0, 7)), have = k.txns.find((t) => t.autoFrom === key), target = Math.max(0, Math.round((k.allowance * k.split.invest) / 100));
+  if (!k.autoInvest || (have ? have.amount === target : target <= 0)) return { kid: k, moved: 0 };
+  const base = have ? reverseAuto(k, have) : k;
+  return investByPlan(base, target, have?.date ?? date, key, c);
+}
+/** After a merge of two devices' data: if the same month's allowance was invested twice, the extra one is taken back. */
+export function dedupeAllowance(k: Kid): Kid {
+  const seen = new Set<string>();
+  let next = k;
+  for (const t of k.txns) {
+    if (!t.autoFrom?.startsWith('allowance:')) continue;
+    if (seen.has(t.autoFrom)) next = reverseAuto(next, t); else seen.add(t.autoFrom);
+  }
+  return next;
+}

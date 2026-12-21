@@ -28,7 +28,7 @@ function load(): State {
     const g = JSON.parse(localStorage.getItem(GK) || 'null') as Global | null;
     if (g?.v === 1 && g.profiles?.length) {
       const kids: Record<string, Kid> = {};
-      for (const p of g.profiles) kids[p.id] = migrateKid(JSON.parse(localStorage.getItem(KK(p.id)) || '{}'));
+      for (const p of g.profiles) kids[p.id] = ai.dedupeAllowance(migrateKid(JSON.parse(localStorage.getItem(KK(p.id)) || '{}')));
       if (!g.profiles.some((p) => p.id === g.activeId)) g.activeId = g.profiles[0].id;
       return { g: fixG(g), kids, parent: false };
     }
@@ -60,7 +60,7 @@ export const serialize = () => JSON.stringify({ app: 'finplan-kids', g: { ...sta
 export function applyRemote(text: string) {
   const j = JSON.parse(text);
   if (j?.app !== 'finplan-kids' || !j.g?.profiles?.length || !j.kids) throw new Error('bad data');
-  set((s) => ({ g: fixG({ ...j.g, v: 1, apiKey: s.g.apiKey, activeId: j.g.profiles.some((p: Profile) => p.id === j.g.activeId) ? j.g.activeId : j.g.profiles[0].id }), kids: Object.fromEntries(j.g.profiles.map((p: Profile) => [p.id, migrateKid(j.kids[p.id])])), parent: false }));
+  set((s) => ({ g: fixG({ ...j.g, v: 1, apiKey: s.g.apiKey, activeId: j.g.profiles.some((p: Profile) => p.id === j.g.activeId) ? j.g.activeId : j.g.profiles[0].id }), kids: Object.fromEntries(j.g.profiles.map((p: Profile) => [p.id, ai.dedupeAllowance(migrateKid(j.kids[p.id]))])), parent: false }));
 }
 /** Forget everything on this device (sign-out on a shared device). */
 export function wipeLocal() {
@@ -84,7 +84,25 @@ function runAuto(fn: (k: Kid, c: ai.AutoCtx) => { kid: Kid; moved: number }): nu
   return moved;
 }
 
+/** Every kid's allowance Invest share for the current month (once; safe to call any time). Only the kid on screen gets the toast. */
+function runAllowance() {
+  let moved = 0, lang = state.g.lang;
+  set((s) => {
+    let changed = false;
+    const kids = { ...s.kids };
+    for (const id of Object.keys(kids)) {
+      const k = kids[id], names = Object.fromEntries(KINDS.map((x) => [x, translate(s.g.lang, 'pf.ex.' + x)])) as ai.AutoCtx['names'];
+      const r = ai.syncAllowance(k, today(), { mix: planMix(k, s.g.macro), names, newId: uid });
+      if (r.kid !== k) { kids[id] = r.kid; changed = true; if (id === s.g.activeId) moved += r.moved; }
+    }
+    lang = s.g.lang;
+    return changed ? { ...s, kids } : s;
+  });
+  if (moved > 0) { toast(translate(lang, 'ai.toast', { a: formatMoney(moved, lang) })); fx('celebrate'); }
+}
+
 export const actions = {
+  syncAllowance: runAllowance,
   /** Money in/out added by hand, from a scan or anywhere: income auto-invests. */
   addTxns: (txns: Txn[]) => runAuto((k, c) => ai.addTxns(k, txns, c)),
   editTxn: (t: Txn) => runAuto((k, c) => ai.editTxn(k, t, c)),
@@ -109,7 +127,7 @@ export const actions = {
   importJSON: (text: string) => {
     const j = JSON.parse(text);
     if (j?.app !== 'finplan-kids' || !j.g?.profiles?.length || !j.kids) throw new Error('bad backup');
-    set((s) => ({ ...s, g: fixG({ ...j.g, v: 1, pin: s.g.pin, apiKey: s.g.apiKey, activeId: j.g.profiles.some((p: Profile) => p.id === j.g.activeId) ? j.g.activeId : j.g.profiles[0].id }), kids: Object.fromEntries(j.g.profiles.map((p: Profile) => [p.id, migrateKid(j.kids[p.id])])) }));
+    set((s) => ({ ...s, g: fixG({ ...j.g, v: 1, pin: s.g.pin, apiKey: s.g.apiKey, activeId: j.g.profiles.some((p: Profile) => p.id === j.g.activeId) ? j.g.activeId : j.g.profiles[0].id }), kids: Object.fromEntries(j.g.profiles.map((p: Profile) => [p.id, ai.dedupeAllowance(migrateKid(j.kids[p.id]))])) }));
   },
 };
 
