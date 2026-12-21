@@ -1,0 +1,40 @@
+{
+  auto_https off
+  servers {
+    # the finplan Caddy in front adds X-Forwarded-For: trust it (private network) so {client_ip} is the real visitor (rate limits)
+    trusted_proxies static private_ranges
+  }
+}
+
+:80 {
+  root * /srv/kids/www
+  encode zstd gzip
+  header {
+    Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://api.anthropic.com; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+    Strict-Transport-Security "max-age=63072000; includeSubDomains; preload"
+    X-Content-Type-Options "nosniff"
+    X-Frame-Options "DENY"
+    Referrer-Policy "no-referrer"
+    Permissions-Policy "camera=(self), microphone=(), geolocation=(), payment=(), usb=(), bluetooth=(), serial=(), interest-cohort=(), publickey-credentials-get=(self), publickey-credentials-create=(self)"
+    Cross-Origin-Opener-Policy "same-origin"
+    Cross-Origin-Resource-Policy "same-origin"
+    X-Robots-Tag "noindex, nofollow, noarchive"
+    -Server
+  }
+  @immutable path /assets/*
+  header @immutable Cache-Control "public, max-age=31536000, immutable"
+  @nocache path /sw.js /index.html / /version.json
+  header @nocache Cache-Control "no-cache"
+  handle /api/* {
+    request_body {
+      max_size 6MB
+    }
+    reverse_proxy finplan-kids-api:8080 {
+      header_up X-Client-IP {client_ip}
+    }
+  }
+  handle {
+    try_files {path} /index.html
+    file_server
+  }
+}
