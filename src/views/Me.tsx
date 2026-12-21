@@ -6,7 +6,9 @@ import { COLORS, actions, hashPin, useApp } from '../lib/store';
 import { LANGS, type Lang } from '../lib/money';
 import { THEMES, THEME_IDS, applyTheme, themeOf, type ThemeId } from '../lib/themes';
 import { useT } from '../lib/useT';
-import { hostCap, inClaude } from '../lib/claude';
+import { inClaude } from '../lib/claude';
+import { safeFilename, saveFile } from '../lib/download';
+import { toast } from '../lib/fx';
 import { useAccount, verifyBiometric } from '../lib/account';
 import Security from './Security';
 
@@ -18,7 +20,7 @@ export default function Me() {
   const [sure, setSure] = useState(false), [pin, setPin] = useState(''), [msg, setMsg] = useState(''), [newKid, setNewKid] = useState(''), [key, setKey] = useState(g.apiKey ?? ''), file = useRef<HTMLInputElement>(null);
   const unlock = () => { if (g.pin === hashPin(pin)) { actions.setParent(true); setMsg(''); } else setMsg(t('me.pinWrong')); setPin(''); };
   const setNewPin = () => { if (/^\d{4,8}$/.test(pin)) { actions.setG({ pin: hashPin(pin) }); actions.setParent(true); setMsg(''); } else setMsg(t('me.pinNew')); setPin(''); };
-  const download = async () => { const name = `finplan-kids-${new Date().toISOString().slice(0, 10)}.json`, dl = await hostCap('downloads'); if (dl) { try { await dl.save({ filename: name, data: actions.exportJSON() }); } catch { /* declined */ } return; } const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([actions.exportJSON()], { type: 'application/json' })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
+  const download = () => void saveFile(safeFilename(`finplan-kids-${new Date().toISOString().slice(0, 10)}.json`), actions.exportJSON()).catch(() => toast(t('ex.fail')));
   const upload = async (f?: File) => { if (!f) return; try { actions.importJSON(await f.text()); setMsg(t('me.imported')); } catch { setMsg(t('me.importBad')); } };
   return (
     <div className="stack">

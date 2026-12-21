@@ -8,6 +8,10 @@ import { newPortfolio } from '../lib/kid';
 import { fmtShort, today } from '../lib/format';
 import { fx } from '../lib/fx';
 import { AutoToggle, CatchUp } from '../components/AutoInvest';
+import { ViewBar } from '../components/ExportBar';
+import { PortfolioTable } from '../components/PortfolioTable';
+import { pfReport } from '../lib/reports';
+import { usePref } from '../lib/pref';
 import { ALL, cashIn, jarCash, mainPf, addHolding, addPortfolio, deletePortfolio, editPortfolio, gainOf, gainPct, holdingsOf, investLeft, mixOf, mixTip, monthsUntil, pfById, putIn, removeHolding, statsOf, takeOut, targetEta, targetPct, updateValue, type PfError } from '../lib/portfolio';
 import { actions, uid, useApp } from '../lib/store';
 import { JARS, JAR_EMOJI, KINDS, KIND_COLOR, KIND_EMOJI, PF_EMOJIS, type Holding, type Horizon, type Kind, type Portfolio as Pf } from '../lib/types';
@@ -60,7 +64,7 @@ function Mix({ hs, rec, jars = 0 }: { hs: Holding[]; rec: ReturnType<typeof advi
 }
 
 export default function Portfolio() {
-  const { kid, g, isParent } = useApp(), { t, money, lang } = useT(), [selId, setSel] = useState(ALL), [modal, setModal] = useState<Modal_>(null);
+  const { kid, g, isParent, profile } = useApp(), { t, money, lang } = useT(), [view, setView] = usePref('fpkui:pfView', 'cards', ['cards', 'table'] as const), [selId, setSel] = useState(ALL), [modal, setModal] = useState<Modal_>(null);
   const pf = pfById(kid, selId), hs = holdingsOf(kid, pf ? selId : ALL), sel = pf ? selId : ALL, horizon = pf?.horizon ?? kid.horizon, rec = advise(g.macro, horizon, kid.quiz).alloc;
   const target = modal && (modal.kind === 'in' || modal.kind === 'out' || modal.kind === 'upd') ? hs.find((h) => h.id === modal.id) : undefined;
   const eta = pf?.target ? targetEta(kid, pf, g.macro, today()) : null, left = pf?.targetDate ? monthsUntil(today(), pf.targetDate) : null;
@@ -72,7 +76,10 @@ export default function Portfolio() {
         {kid.portfolios.map((p) => <PfCard key={p.id} on={sel === p.id} onClick={() => setSel(p.id)} emoji={p.emoji} name={p.name} hs={p.holdings} extra={cashIn(kid, p.id, today())} pf={p} />)}
         <button type="button" className="pf-card pf-new" onClick={() => setModal({ kind: 'manage' })}><span className="pf-plus" aria-hidden>＋</span><b>{t('pf.new')}</b></button>
       </div>
-      {!pf ? (
+      <ViewBar view={view} onView={setView} what="Portfolio" build={(l) => pfReport(kid, profile.name, sel, l)} options={[{ v: 'cards', label: t('tv.cards') }, { v: 'table', label: t('tv.table') }]}>
+        {view === 'table' && pf && <div className="row"><Button kind="ghost" onClick={() => setModal({ kind: 'add' })}>＋ {t('common.add')}</Button><Button kind="ghost" onClick={() => setModal({ kind: 'manage', id: pf.id })}>⚙️ {t('pf.manage')}</Button></div>}
+      </ViewBar>
+      {view === 'table' ? <Card><PortfolioTable sel={sel} /><p className="note">👪 {t('adv.disclaimer')}</p></Card> : !pf ? (
         <Card>
           <Head title={t('pf.combined')} hs={holdingsOf(kid)} jars={jars} />
           <Mix hs={holdingsOf(kid)} rec={rec} jars={jars} />
@@ -118,7 +125,7 @@ export default function Portfolio() {
         </>
       )}
       {home && <><CatchUp /><Card><AutoToggle /></Card></>}
-      {home && jars !== 0 && <JarsCard />}
+      {home && jars !== 0 && view === 'cards' && <JarsCard />}
       {modal?.kind === 'add' && pf && <AddModal pid={pf.id} preset={modal.preset} onClose={() => setModal(null)} />}
       {modal?.kind === 'manage' && <ManageModal pf={pfById(kid, modal.id)} onClose={() => setModal(null)} onSaved={setSel} />}
       {pf && target && modal && (modal.kind === 'upd' ? <UpdateModal pid={pf.id} h={target} onClose={() => setModal(null)} /> : (modal.kind === 'in' || modal.kind === 'out') && <MoveModal pid={pf.id} h={target} mode={modal.kind} onClose={() => setModal(null)} />)}

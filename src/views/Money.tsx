@@ -1,24 +1,29 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { TxnModal } from '../components/TxnModal';
+import { ViewBar } from '../components/ExportBar';
+import { TxnTable } from '../components/TxnTable';
 import { Button, Card, Chips, H } from '../components/ui';
 import { fmtMonth, fmtShort } from '../lib/format';
 import { actions, useApp } from '../lib/store';
 import { pfById } from '../lib/portfolio';
-import { NO_FILTER, filterTxns, groupByMonth, isFiltered, monthsOf, type TxnFilter } from '../lib/txns';
+import { DEFAULT_SORT, NO_FILTER, groupByMonth, isFiltered, monthsOf, txnView, type Sort, type SortKey, type TxnFilter } from '../lib/txns';
+import { txnReport } from '../lib/reports';
+import { usePref } from '../lib/pref';
 import { CATS, JARS, JAR_COLOR, JAR_EMOJI, type CatId, type Txn } from '../lib/types';
 import { useT } from '../lib/useT';
 import Scan from './Scan';
 
 /** The Money tab: a big Scan button on top, then the full history (search, filters, edit, delete with undo). */
 export default function Money() {
-  const { kid } = useApp(), { t, money, lang } = useT();
+  const { kid, profile } = useApp(), { t, money, lang } = useT(), [view, setView] = usePref('fpkui:txnView', 'table', ['list', 'table'] as const), [sort, setSort] = useState<Sort>(DEFAULT_SORT);
   const [scan, setScan] = useState(false), [adding, setAdding] = useState(false), [editing, setEditing] = useState<Txn | null>(null);
   const [f, setF] = useState<TxnFilter>(NO_FILTER), [sure, setSure] = useState<string | null>(null), [undo, setUndo] = useState<{ txn: Txn; at: number; hadAuto: boolean } | null>(null);
   const timers = useRef<{ sure?: number; undo?: number }>({});
   useEffect(() => () => { clearTimeout(timers.current.sure); clearTimeout(timers.current.undo); }, []);
   const label = (c: CatId) => t('cat.' + c);
-  const list = useMemo(() => filterTxns(kid.txns, f, label), [kid.txns, f, lang]); // eslint-disable-line react-hooks/exhaustive-deps
+  const V = useMemo(() => txnView(kid, f, sort, { cat: label, jar: (j) => t('jar.' + j), pf: (id) => { const p = pfById(kid, id); return p ? `${p.emoji} ${p.name}` : ''; } }), [kid.txns, kid.portfolios, f, sort, lang]); // eslint-disable-line react-hooks/exhaustive-deps
+  const list = V.list, onSort = (key: SortKey) => setSort((x) => (x.key === key ? { key, dir: x.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: key === 'date' || key === 'in' || key === 'out' || key === 'bal' ? 'desc' : 'asc' }));
   const groups = groupByMonth(list), set = (p: Partial<TxnFilter>) => setF((x) => ({ ...x, ...p }));
   const del = (x: Txn) => {
     if (sure !== x.id) { setSure(x.id); clearTimeout(timers.current.sure); timers.current.sure = window.setTimeout(() => setSure(null), 3000); return; }
@@ -47,8 +52,10 @@ export default function Money() {
         </div>
         <div className="row between"><small className="muted">{t('mn.count', { n: list.length })}</small>{isFiltered(f) && <Button kind="ghost" onClick={() => setF(NO_FILTER)}>{t('mn.clear')}</Button>}</div>
       </Card>
+      <ViewBar view={view} onView={setView} what="Transactions" build={(l) => txnReport(kid, profile.name, f, sort, l)} options={[{ v: 'list', label: t('tv.list') }, { v: 'table', label: t('tv.table') }]} />
       {groups.length === 0 && <Card><p className="muted">{kid.txns.length ? t('mn.none') : t('txn.empty')}</p></Card>}
-      {groups.map((g) => (
+      {view === 'table' && groups.length > 0 && <Card><TxnTable rows={V.rows} totals={V.totals} sort={sort} onSort={onSort} onEdit={setEditing} onDel={del} sure={sure} /></Card>}
+      {view === 'list' && groups.map((g) => (
         <Card key={g.month}>
           <div className="row between"><H>{fmtMonth(g.month, lang)}</H><b className={g.net < 0 ? 'bad' : 'good'}>{t('mn.net')} {g.net < 0 ? '−' : '+'}{money(Math.abs(g.net), true)}</b></div>
           <div className="row month-tot"><span className="good">{t('mn.in')} +{money(g.in, true)}</span><span className="bad">{t('mn.out')} −{money(g.out, true)}</span></div>

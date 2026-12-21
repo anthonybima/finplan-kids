@@ -1,5 +1,5 @@
 // Date + amount helpers (trimmed from FinPlan). Indonesian formats: 15.250.000 · DB/CR · 15,2jt · 250rb
-import { DATE_LOC, type Lang } from './money';
+import { DATE_LOC, NUM_LOC, type Lang } from './money';
 export const today = () => toISO(new Date());
 export function toISO(d: Date) {
   const z = new Date(d.getTime() - d.getTimezoneOffset() * 60000);
@@ -75,3 +75,6 @@ export function fmtMonth(ym: string, lang: Lang) {
   const d = new Date(ym + '-01T00:00:00');
   return isNaN(d.getTime()) ? ym : d.toLocaleDateString(DATE_LOC[lang], { month: 'long', year: 'numeric' });
 }
+
+/** 0.052 → "5.2%" (one decimal, the language's decimal mark). */
+export const fmtPct = (frac: number, lang: Lang) => new Intl.NumberFormat(NUM_LOC[lang], { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(frac * 100) + '%';

@@ -27,3 +27,37 @@ export function groupByMonth(txns: Txn[]): MonthGroup[] {
   return out;
 }
 export const monthsOf = (txns: Txn[]) => [...new Set(txns.map((x) => x.date.slice(0, 7)))].sort().reverse();
+
+/* ---- table view: the same filtered rows as the list, plus running balance, sorting and totals ---- */
+export interface Labels { cat: (c: CatId) => string; jar: (j: JarId) => string; pf: (id?: string) => string }
+export interface TxnRow { x: Txn; date: string; desc: string; cat: string; jar: string; pf: string; in: number; out: number; bal: number }
+export type SortKey = 'date' | 'desc' | 'cat' | 'jar' | 'pf' | 'in' | 'out' | 'bal';
+export interface Sort { key: SortKey; dir: 'asc' | 'desc' }
+export const DEFAULT_SORT: Sort = { key: 'date', dir: 'desc' };
+export interface Totals { in: number; out: number; net: number }
+export const totalsOf = (rows: { in: number; out: number }[]): Totals => { const i = rows.reduce((a, r) => a + r.in, 0), o = rows.reduce((a, r) => a + r.out, 0); return { in: i, out: o, net: i - o }; };
+
+/** Balance after each transaction over the WHOLE history (oldest first), so a row's balance does not change with the filters. */
+export function balances(all: Txn[]): Map<string, number> {
+  const m = new Map<string, number>(); let b = 0;
+  for (const x of filterTxns(all, NO_FILTER).reverse()) { b += x.type === 'in' ? x.amount : -x.amount; m.set(x.id, b); }
+  return m;
+}
+const val = (r: TxnRow, k: SortKey): string | number => (k === 'desc' ? r.desc.toLowerCase() : k === 'cat' ? r.cat.toLowerCase() : k === 'jar' ? r.jar.toLowerCase() : k === 'pf' ? r.pf.toLowerCase() : r[k]);
+/** Stable sort by one column. Date ascending is the exact reverse of the list order (newest first). */
+export function sortRows(rows: TxnRow[], s: Sort): TxnRow[] {
+  if (s.key === 'date') return s.dir === 'desc' ? rows : [...rows].reverse();
+  const d = s.dir === 'asc' ? 1 : -1;
+  return rows.map((r, i) => [r, i] as const).sort((a, b) => { const x = val(a[0], s.key), y = val(b[0], s.key); return (x < y ? -d : x > y ? d : 0) || a[1] - b[1]; }).map(([r]) => r);
+}
+/** THE selector for Money: filtered list (newest first, for the list view), table rows (sorted) and totals. */
+export function txnView(kid: { txns: Txn[] }, f: TxnFilter, sort: Sort, L: Labels): { list: Txn[]; rows: TxnRow[]; totals: Totals } {
+  const list = filterTxns(kid.txns, f, L.cat), bal = balances(kid.txns);
+  const rows = list.map((x): TxnRow => ({ x, date: x.date, desc: x.note || L.cat(x.cat), cat: `${CATS[x.cat]} ${L.cat(x.cat)}`, jar: L.jar(x.jar), pf: x.cat === 'invest' ? L.pf(x.portfolioId) : '', in: x.type === 'in' ? x.amount : 0, out: x.type === 'out' ? x.amount : 0, bal: bal.get(x.id) ?? 0 }));
+  return { list, rows: sortRows(rows, sort), totals: totalsOf(rows) };
+}
+/** "Search: lego · Month: December 2026 …" for an export header. */
+export function filterLine(f: TxnFilter, d: { q: string; month: string; type: string; jar: string; cat: string; none: string; month_: (m: string) => string; typeL: (t: 'in' | 'out') => string; jarL: (j: JarId) => string; catL: (c: CatId) => string }): string {
+  const parts = [f.q.trim() && `${d.q}: ${f.q.trim()}`, f.month !== 'all' && `${d.month}: ${d.month_(f.month)}`, f.type !== 'all' && `${d.type}: ${d.typeL(f.type)}`, f.jar !== 'all' && `${d.jar}: ${d.jarL(f.jar)}`, f.cat !== 'all' && `${d.cat}: ${d.catL(f.cat)}`].filter(Boolean);
+  return parts.length ? parts.join(' · ') : d.none;
+}
