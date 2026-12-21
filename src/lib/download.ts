@@ -2,10 +2,10 @@
 import { hostCap, inClaude } from './claude';
 
 /** Letters, digits, space and . _ - only (any language's letters), so a name is safe on every OS. */
-export const cleanPart = (s: string, fallback = 'Kid') => s.normalize('NFKC').replace(/[^\p{L}\p{N} ._-]/gu, '').replace(/\s+/g, ' ').replace(/^[ .]+|[ .]+$/g, '').slice(0, 40) || fallback;
+export const cleanPart = (s: string, fallback = 'Kid', max = 40) => s.normalize('NFKC').replace(/[^\p{L}\p{N} ._-]/gu, '').replace(/\s+/g, ' ').replace(/^[ .]+|[ .]+$/g, '').slice(0, max) || fallback;
 export const safeFilename = (name: string) => {
   const dot = name.lastIndexOf('.'), ext = dot > 0 ? name.slice(dot + 1).replace(/[^A-Za-z0-9]/g, '').slice(0, 5) : '';
-  return cleanPart(dot > 0 ? name.slice(0, dot) : name, 'file') + (ext ? '.' + ext : '');
+  return cleanPart(dot > 0 ? name.slice(0, dot) : name, 'file', 150) + (ext ? '.' + ext : ''); // only the kid's name part is capped at 40
 };
 /** FinPlanKids_<Kid>_<What>_YYYY-MM-DD.<ext> */
 export const exportName = (kidName: string, what: 'Transactions' | 'Portfolio', date: string, ext: 'xlsx' | 'pdf') => `FinPlanKids_${cleanPart(kidName)}_${what}_${date}.${ext}`;

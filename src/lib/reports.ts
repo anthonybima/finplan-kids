@@ -19,7 +19,7 @@ const head = (lang: Lang, title: string, kid: string, now: Date, meta: string[])
 const txt = (label: string, w = 14): Col => ({ label, kind: 'text', w });
 
 export function txnReport(kid: Kid, kidName: string, f: TxnFilter, sort: Sort, lang: Lang, now = new Date()): Report {
-  const t = tr(lang), v = txnView(kid, f, sort, { cat: (c) => t('cat.' + c), jar: (j) => t('jar.' + j), pf: (id) => { const p = pfById(kid, id); return p ? `${p.emoji} ${p.name}` : ''; } });
+  const t = tr(lang), v = txnView(kid, f, sort, { cat: (c) => t('cat.' + c), jar: (j) => t('jar.' + j), pf: (id) => { const p = pfById(kid, id); return p ? `${p.emoji} ${p.name}` : ''; }, allow: t('mn.allowRow'), split: t('mn.split') });
   const line = filterLine(f, { q: t('ex.f.q'), month: t('mn.month'), type: t('ex.f.type'), jar: t('ex.f.jar'), cat: t('ex.f.cat'), none: t('ex.noFilter'), month_: (m) => fmtMonth(m, lang), typeL: (x) => t('mn.' + x), jarL: (j: JarId) => t('jar.' + j), catL: (c: CatId) => t('cat.' + c) });
   const main: RTable = {
     sheet: t('sh.txn'), pdf: true,

@@ -10,7 +10,9 @@ export type Split = Record<JarId, number>;
 /** `direct`: an 'in' that goes straight into its own jar (e.g. taking money out of an investment into Save) instead of being shared by the split. */
 export interface Txn { id: string; date: string; amount: number; type: 'in' | 'out'; jar: JarId; cat: CatId; note: string; direct?: boolean; portfolioId?: string;
   /** Auto-invest: this 'out' of the Invest jar was made from the income txn with this id ('' = a catch-up from the jar). `parts` = where it went, so it can be reversed. */
-  autoFrom?: string; parts?: { h: string; a: number }[] }
+  autoFrom?: string; parts?: { h: string; a: number }[];
+  /** Shown only (never stored): the monthly allowance as a money-in row, so the running balance adds up. */
+  virtual?: true }
 export type Kind = 'cash' | 'bonds' | 'stocks';
 export const KINDS: Kind[] = ['cash', 'bonds', 'stocks'];
 export interface Holding { id: string; name: string; kind: Kind; invested: number; value: number; updated: string; note: string }

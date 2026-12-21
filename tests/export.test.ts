@@ -15,7 +15,7 @@ import type { Kid, Txn } from '../src/lib/types';
 const tx = (id: string, date: string, amount: number, type: 'in' | 'out', jar: Txn['jar'], cat: Txn['cat'], note = ''): Txn => ({ id, date, amount, type, jar, cat, note });
 const L: Labels = { cat: (c) => c, jar: (j) => j, pf: () => 'PF' };
 const kid = (): Kid => {
-  const k = newKid();
+  const k = newKid(); k.allowance = 0; // allowance rows have their own test
   k.txns = [tx('1', '2026-11-05', 20000, 'out', 'spend', 'snacks', 'Bakso'), tx('2', '2026-12-01', 100000, 'in', 'spend', 'allowance'), tx('3', '2026-12-09', 15000, 'out', 'spend', 'toys', 'Lego'), tx('4', '2026-12-20', 30000, 'in', 'spend', 'chores', 'Washed car')];
   k.portfolios[0].holdings = [{ id: 'h1', name: 'Savings', kind: 'cash', invested: 100000, value: 110000, updated: '2026-12-10', note: '' }, { id: 'h2', name: 'Index fund', kind: 'stocks', invested: 50000, value: 40000, updated: '2026-12-11', note: '' }];
   return k;
@@ -89,4 +89,20 @@ test('pdf: Chinese with the subset font embeds it and stays small', async () => 
   assert.ok(font.length < 4e6);
   const k = kid(), out = await makePdf((l) => txnReport(k, '小明', NO_FILTER, DEFAULT_SORT, l, NOW), 'zh', async () => font);
   assert.equal(Buffer.from(out.subarray(0, 4)).toString(), '%PDF'); assert.ok(out.length > 20000);
+});
+
+test('allowance rows make the running balance add up', async () => {
+  const { txnView, NO_FILTER, DEFAULT_SORT, allowanceRows } = await import('../src/lib/txns');
+  const kid = { allowance: 100000, txns: [
+    { id: 'a', date: '2026-11-20', amount: 12500, type: 'out' as const, jar: 'spend' as const, cat: 'snacks' as const, note: '' },
+    { id: 'b', date: '2026-12-02', amount: 10000, type: 'out' as const, jar: 'invest' as const, cat: 'invest' as const, note: '' },
+  ] };
+  assert.deepEqual(allowanceRows(kid, '2026-12').map((x) => x.id), ['allow:2026-11', 'allow:2026-12']);
+  const L = { cat: (c: string) => c, jar: (j: string) => j, pf: () => '', allow: 'Monthly allowance', split: 'Split' };
+  const v = txnView(kid, NO_FILTER, DEFAULT_SORT, L as any, '2026-12');
+  assert.equal(v.rows[0].bal, 177500); // 2×100.000 − 12.500 − 10.000
+  assert.equal(v.totals.in, 200000);
+  assert.equal(v.rows.find((r) => r.x.virtual)!.desc, 'Monthly allowance');
+  assert.equal(txnView(kid, { ...NO_FILTER, jar: 'spend' }, DEFAULT_SORT, L as any, '2026-12').rows.length, 1); // jar filter hides the split rows
+  assert.equal(allowanceRows({ ...kid, allowance: 0 }, '2026-12').length, 0);
 });

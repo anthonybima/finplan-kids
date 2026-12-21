@@ -7,7 +7,7 @@ import { Button, Card, Chips, H } from '../components/ui';
 import { fmtMonth, fmtShort } from '../lib/format';
 import { actions, useApp } from '../lib/store';
 import { pfById } from '../lib/portfolio';
-import { DEFAULT_SORT, NO_FILTER, groupByMonth, isFiltered, monthsOf, txnView, type Sort, type SortKey, type TxnFilter } from '../lib/txns';
+import { DEFAULT_SORT, NO_FILTER, groupByMonth, isFiltered, monthsOf, txnView, type Sort, type SortKey, type TxnFilter, isLocked } from '../lib/txns';
 import { txnReport } from '../lib/reports';
 import { usePref } from '../lib/pref';
 import { CATS, JARS, JAR_COLOR, JAR_EMOJI, type CatId, type Txn } from '../lib/types';
@@ -22,7 +22,7 @@ export default function Money() {
   const timers = useRef<{ sure?: number; undo?: number }>({});
   useEffect(() => () => { clearTimeout(timers.current.sure); clearTimeout(timers.current.undo); }, []);
   const label = (c: CatId) => t('cat.' + c);
-  const V = useMemo(() => txnView(kid, f, sort, { cat: label, jar: (j) => t('jar.' + j), pf: (id) => { const p = pfById(kid, id); return p ? `${p.emoji} ${p.name}` : ''; } }), [kid.txns, kid.portfolios, f, sort, lang]); // eslint-disable-line react-hooks/exhaustive-deps
+  const V = useMemo(() => txnView(kid, f, sort, { cat: label, jar: (j) => t('jar.' + j), pf: (id) => { const p = pfById(kid, id); return p ? `${p.emoji} ${p.name}` : ''; }, allow: t('mn.allowRow'), split: t('mn.split') }), [kid.txns, kid.allowance, kid.portfolios, f, sort, lang]); // eslint-disable-line react-hooks/exhaustive-deps
   const list = V.list, onSort = (key: SortKey) => setSort((x) => (x.key === key ? { key, dir: x.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: key === 'date' || key === 'in' || key === 'out' || key === 'bal' ? 'desc' : 'asc' }));
   const groups = groupByMonth(list), set = (p: Partial<TxnFilter>) => setF((x) => ({ ...x, ...p }));
   const del = (x: Txn) => {
@@ -61,9 +61,9 @@ export default function Money() {
           <div className="row month-tot"><span className="good">{t('mn.in')} +{money(g.in, true)}</span><span className="bad">{t('mn.out')} −{money(g.out, true)}</span></div>
           {g.items.map((x) => (
             <div key={x.id} className="txn">
-              <button type="button" className="txn-main" disabled={x.cat === 'invest'} title={x.cat === 'invest' ? t(x.autoFrom !== undefined ? 'ai.lock' : 'mn.investLock') : undefined} onClick={() => setEditing(x)} aria-label={`${t('common.edit')}: ${x.note || label(x.cat)}`}>
+              <button type="button" className="txn-main" disabled={isLocked(x)} title={x.virtual ? t('mn.allowLock') : x.cat === 'invest' ? t(x.autoFrom !== undefined ? 'ai.lock' : 'mn.investLock') : undefined} onClick={() => setEditing(x)} aria-label={`${t('common.edit')}: ${x.note || label(x.cat)}`}>
                 <span className="em">{CATS[x.cat]}</span>
-                <span className="grow"><b>{x.note || label(x.cat)}</b><small>{x.autoFrom !== undefined && <><span className="jchip auto">{t('ai.chip')}</span> </>}<span className="jchip" style={{ background: JAR_COLOR[x.jar] }}>{JAR_EMOJI[x.jar]} {t('jar.' + x.jar)}</span> {fmtShort(x.date, lang)}{x.cat === 'invest' && pfById(kid, x.portfolioId) && <> · {pfById(kid, x.portfolioId)!.emoji} {pfById(kid, x.portfolioId)!.name}</>}</small></span>
+                <span className="grow"><b>{x.virtual ? t('mn.allowRow') : x.note || label(x.cat)}</b><small>{x.autoFrom !== undefined && <><span className="jchip auto">{t('ai.chip')}</span> </>}{x.virtual ? <span className="jchip">{t('mn.split')}</span> : <span className="jchip" style={{ background: JAR_COLOR[x.jar] }}>{JAR_EMOJI[x.jar]} {t('jar.' + x.jar)}</span>} {fmtShort(x.date, lang)}{x.cat === 'invest' && pfById(kid, x.portfolioId) && <> · {pfById(kid, x.portfolioId)!.emoji} {pfById(kid, x.portfolioId)!.name}</>}</small></span>
                 <span className={x.type === 'in' ? 'good' : 'bad'}>{x.type === 'in' ? '+' : '−'}{money(x.amount)}</span>
               </button>
               {x.cat === 'invest' ? <span className="x" title={t('mn.investLock')} aria-label={t('mn.investLock')}>🔒</span> : <button type="button" className={`x ${sure === x.id ? 'sure' : ''}`} aria-label={sure === x.id ? t('mn.sure') : t('common.delete')} onClick={() => del(x)}>{sure === x.id ? t('mn.sure') : '✕'}</button>}

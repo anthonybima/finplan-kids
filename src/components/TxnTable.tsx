@@ -1,5 +1,5 @@
 import { fmtShort } from '../lib/format';
-import type { Sort, SortKey, TxnRow, Totals } from '../lib/txns';
+import { isLocked, type Sort, type SortKey, type TxnRow, type Totals } from '../lib/txns';
 import { useT } from '../lib/useT';
 import { JAR_COLOR } from '../lib/types';
 
@@ -20,9 +20,9 @@ export function TxnTable({ rows, totals, sort, onSort, onEdit, onDel, sure }: { 
         </tr></thead>
         <tbody>
           {rows.map((r) => {
-            const x = r.x, locked = x.cat === 'invest';
+            const x = r.x, locked = isLocked(x);
             return (
-              <tr key={x.id} className={locked ? 'locked' : 'clk'} tabIndex={locked ? undefined : 0} title={locked ? t(x.autoFrom !== undefined ? 'ai.lock' : 'mn.investLock') : undefined}
+              <tr key={x.id} className={locked ? 'locked' : 'clk'} tabIndex={locked ? undefined : 0} title={locked ? t(x.virtual ? 'mn.allowLock' : x.autoFrom !== undefined ? 'ai.lock' : 'mn.investLock') : undefined}
                 onClick={locked ? undefined : () => onEdit(x)} onKeyDown={locked ? undefined : (e) => { if (e.key === 'Enter' && e.target === e.currentTarget) onEdit(x); }}>
                 <td>{fmtShort(r.date, lang)}</td>
                 <td className="wrap">{x.autoFrom !== undefined && <span className="jchip auto">{t('ai.chip')} </span>}{r.desc}</td>

@@ -13,7 +13,7 @@ export const zh: Record<Key, string> = {
   'jar.spend': '花费', 'jar.save': '储蓄', 'jar.share': '分享', 'jar.invest': '投资',
   'jar.spend.d': '现在就想要的好玩东西', 'jar.save.d': '为你的大目标准备', 'jar.share.d': '送礼物、帮助别人', 'jar.invest.d': '随着时间慢慢长大',
   'txn.in': '收入', 'txn.out': '支出', 'txn.jar': '罐子', 'txn.cat': '用来做什么？', 'txn.empty': '这个月还没有钱的进出。', 'txn.bad': '请先输入金额。',
-  'cat.snacks': '零食', 'cat.toys': '玩具', 'cat.games': '游戏', 'cat.books': '书', 'cat.transport': '交通', 'cat.gifts': '礼物', 'cat.allowance': '零花钱', 'cat.chores': '家务', 'cat.other': '其他', 'cat.invest': '投资', 'mn.investLock': '请在“投资”里修改',
+  'cat.snacks': '零食', 'cat.toys': '玩具', 'cat.games': '游戏', 'cat.books': '书', 'cat.transport': '交通', 'cat.gifts': '礼物', 'cat.allowance': '零花钱', 'cat.chores': '家务', 'cat.other': '其他', 'cat.invest': '投资', 'mn.allowRow': '每月零花钱', 'mn.split': '分到各个罐子', 'mn.allowLock': '在“罐子”里修改每月零花钱', 'mn.investLock': '请在“投资”里修改',
   'goal.title': '储蓄目标', 'goal.new': '新目标', 'goal.name': '你在为什么存钱？', 'goal.target': '它要多少钱？', 'goal.addMoney': '存入', 'goal.reached': '目标达成！🎉', 'goal.weeks': '还差 {n} 周', 'goal.weeksNone': '往“储蓄”罐里放钱，就能知道要多久！', 'goal.of': '{a} / {b}',
   'scan.title': '扫描账单', 'scan.intro': '选一份银行或电子钱包的账单，企鹅会帮你找出每一笔交易。', 'scan.file': '文件（CSV、Excel、PDF）', 'scan.paste': '粘贴文字', 'scan.photo': '用 Claude 读照片 / PDF',
   'scan.pasteHint': '在这里粘贴账单内容或表格……', 'scan.read': '读取！', 'scan.reading': '正在读取……', 'scan.pickFile': '选择文件', 'scan.found': '找到 {n} 笔交易 · {d} 笔已保存 · 跳过 {s} 笔', 'scan.none': '没有找到交易。换个文件，或试试 Claude 选项。',
