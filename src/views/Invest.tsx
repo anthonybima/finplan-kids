@@ -12,7 +12,7 @@ export default function Invest() {
   const { t } = useT(), [part, setPart] = useState<Part>('portfolio');
   return (
     <div className="stack">
-      <Seg value={part} onChange={setPart} options={(['portfolio', 'advisor', 'future'] as Part[]).map((v) => ({ v, label: t('inv.' + v) }))} />
+      <div className="seg-sticky"><Seg value={part} onChange={setPart} options={(['portfolio', 'advisor', 'future'] as Part[]).map((v) => ({ v, label: t('inv.' + v) }))} /></div>
       {part === 'portfolio' ? <Portfolio /> : part === 'advisor' ? <Advisor /> : <Future />}
     </div>
   );

@@ -4,6 +4,7 @@ import { TxnModal } from '../components/TxnModal';
 import { Button, Card, Chips, H } from '../components/ui';
 import { fmtMonth, fmtShort } from '../lib/format';
 import { actions, useApp } from '../lib/store';
+import { pfById } from '../lib/portfolio';
 import { NO_FILTER, filterTxns, groupByMonth, isFiltered, monthsOf, type TxnFilter } from '../lib/txns';
 import { CATS, JARS, JAR_COLOR, JAR_EMOJI, type CatId, type Txn } from '../lib/types';
 import { useT } from '../lib/useT';
@@ -58,7 +59,7 @@ export default function Money() {
             <div key={x.id} className="txn">
               <button type="button" className="txn-main" disabled={x.cat === 'invest'} title={x.cat === 'invest' ? t('mn.investLock') : undefined} onClick={() => setEditing(x)} aria-label={`${t('common.edit')}: ${x.note || label(x.cat)}`}>
                 <span className="em">{CATS[x.cat]}</span>
-                <span className="grow"><b>{x.note || label(x.cat)}</b><small><span className="jchip" style={{ background: JAR_COLOR[x.jar] }}>{JAR_EMOJI[x.jar]} {t('jar.' + x.jar)}</span> {fmtShort(x.date, lang)}</small></span>
+                <span className="grow"><b>{x.note || label(x.cat)}</b><small><span className="jchip" style={{ background: JAR_COLOR[x.jar] }}>{JAR_EMOJI[x.jar]} {t('jar.' + x.jar)}</span> {fmtShort(x.date, lang)}{x.cat === 'invest' && pfById(kid, x.portfolioId) && <> · {pfById(kid, x.portfolioId)!.emoji} {pfById(kid, x.portfolioId)!.name}</>}</small></span>
                 <span className={x.type === 'in' ? 'good' : 'bad'}>{x.type === 'in' ? '+' : '−'}{money(x.amount)}</span>
               </button>
               {x.cat === 'invest' ? <span className="x" title={t('mn.investLock')} aria-label={t('mn.investLock')}>🔒</span> : <button type="button" className={`x ${sure === x.id ? 'sure' : ''}`} aria-label={sure === x.id ? t('mn.sure') : t('common.delete')} onClick={() => del(x)}>{sure === x.id ? t('mn.sure') : '✕'}</button>}

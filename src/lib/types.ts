@@ -8,10 +8,12 @@ export const CATS = { snacks: '🍫', toys: '🧸', games: '🎮', books: '📚'
 export type CatId = keyof typeof CATS;
 export type Split = Record<JarId, number>;
 /** `direct`: an 'in' that goes straight into its own jar (e.g. taking money out of an investment into Save) instead of being shared by the split. */
-export interface Txn { id: string; date: string; amount: number; type: 'in' | 'out'; jar: JarId; cat: CatId; note: string; direct?: boolean }
+export interface Txn { id: string; date: string; amount: number; type: 'in' | 'out'; jar: JarId; cat: CatId; note: string; direct?: boolean; portfolioId?: string }
 export type Kind = 'cash' | 'bonds' | 'stocks';
 export const KINDS: Kind[] = ['cash', 'bonds', 'stocks'];
 export interface Holding { id: string; name: string; kind: Kind; invested: number; value: number; updated: string; note: string }
+export interface Portfolio { id: string; name: string; emoji: string; target?: number; targetDate?: string; horizon?: Horizon; holdings: Holding[] }
+export const PF_EMOJIS = ['💼', '🎓', '✈️', '🚀', '🏠', '🎮', '🚲', '🎁'];
 /** Saved per kid; the monthly allowance itself is `Kid.allowance`. */
 export interface ProjInputs { chores: number; gifts: number; raise: number; years: number; rates: Record<Kind, number> }
 export interface Goal { id: string; name: string; emoji: string; target: number; saved: number; done?: string }
@@ -19,7 +21,7 @@ export type Trend = 'rising' | 'steady' | 'falling';
 export interface Macro { biRate: number; biTrend: Trend; inflation: number; growth: number; usdIdr: number; fed: string; fedTrend: Trend; asOf: string }
 export type Horizon = 'short' | 'medium' | 'long';
 /** Per-kid data. */
-export interface Kid { allowance: number; split: Split; txns: Txn[]; goals: Goal[]; horizon: Horizon; quiz: (number | null)[]; holdings: Holding[]; proj: ProjInputs }
+export interface Kid { allowance: number; split: Split; txns: Txn[]; goals: Goal[]; horizon: Horizon; quiz: (number | null)[]; portfolios: Portfolio[]; proj: ProjInputs }
 export interface Profile { id: string; name: string; color: string; theme?: ThemeId }
 export interface Global { v: 1; lang: Lang; activeId: string; profiles: Profile[]; pin?: string; apiKey?: string; macro: Macro }
 export const KIND_COLOR: Record<Kind, string> = { cash: '#5cc8ff', bonds: '#ffb454', stocks: '#7ddc8c' };

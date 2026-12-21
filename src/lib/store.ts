@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { migrateKid, newKid } from './kid';
 import { SEED_MACRO } from './advisor';
-import { themeOf } from './themes';
+import { migrateTheme, themeOf } from './themes';
 import { detectLang } from './money';
 import { today } from './format';
 import type { Global, Kid, Profile } from './types';
@@ -17,6 +17,8 @@ function fresh(): State {
 }
 interface State { g: Global; kids: Record<string, Kid>; parent: boolean }
 
+/** Saved profiles may carry the retired 'basic' theme id. */
+const fixG = (g: Global): Global => ({ ...g, profiles: g.profiles.map((p) => ({ ...p, theme: migrateTheme(p.theme) })) });
 function load(): State {
   try {
     const g = JSON.parse(localStorage.getItem(GK) || 'null') as Global | null;
@@ -24,7 +26,7 @@ function load(): State {
       const kids: Record<string, Kid> = {};
       for (const p of g.profiles) kids[p.id] = migrateKid(JSON.parse(localStorage.getItem(KK(p.id)) || '{}'));
       if (!g.profiles.some((p) => p.id === g.activeId)) g.activeId = g.profiles[0].id;
-      return { g, kids, parent: false };
+      return { g: fixG(g), kids, parent: false };
     }
   } catch { /* fall through to a fresh start */ }
   return fresh();
@@ -54,7 +56,7 @@ export const serialize = () => JSON.stringify({ app: 'finplan-kids', g: { ...sta
 export function applyRemote(text: string) {
   const j = JSON.parse(text);
   if (j?.app !== 'finplan-kids' || !j.g?.profiles?.length || !j.kids) throw new Error('bad data');
-  set((s) => ({ g: { ...j.g, v: 1, apiKey: s.g.apiKey, activeId: j.g.profiles.some((p: Profile) => p.id === j.g.activeId) ? j.g.activeId : j.g.profiles[0].id }, kids: Object.fromEntries(j.g.profiles.map((p: Profile) => [p.id, migrateKid(j.kids[p.id])])), parent: false }));
+  set((s) => ({ g: fixG({ ...j.g, v: 1, apiKey: s.g.apiKey, activeId: j.g.profiles.some((p: Profile) => p.id === j.g.activeId) ? j.g.activeId : j.g.profiles[0].id }), kids: Object.fromEntries(j.g.profiles.map((p: Profile) => [p.id, migrateKid(j.kids[p.id])])), parent: false }));
 }
 /** Forget everything on this device (sign-out on a shared device). */
 export function wipeLocal() {
@@ -83,7 +85,7 @@ export const actions = {
   importJSON: (text: string) => {
     const j = JSON.parse(text);
     if (j?.app !== 'finplan-kids' || !j.g?.profiles?.length || !j.kids) throw new Error('bad backup');
-    set((s) => ({ ...s, g: { ...j.g, v: 1, pin: s.g.pin, apiKey: s.g.apiKey, activeId: j.g.profiles.some((p: Profile) => p.id === j.g.activeId) ? j.g.activeId : j.g.profiles[0].id }, kids: Object.fromEntries(j.g.profiles.map((p: Profile) => [p.id, migrateKid(j.kids[p.id])])) }));
+    set((s) => ({ ...s, g: fixG({ ...j.g, v: 1, pin: s.g.pin, apiKey: s.g.apiKey, activeId: j.g.profiles.some((p: Profile) => p.id === j.g.activeId) ? j.g.activeId : j.g.profiles[0].id }), kids: Object.fromEntries(j.g.profiles.map((p: Profile) => [p.id, migrateKid(j.kids[p.id])])) }));
   },
 };
 

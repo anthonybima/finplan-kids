@@ -16,13 +16,15 @@ export default function App() {
   const [tab, setTab] = useState<string>('home'), { t } = useT(), { theme, lang } = useApp();
   useEffect(() => applyTheme(theme.id), [theme.id]);
   useEffect(() => { document.documentElement.lang = lang === 'zh' ? 'zh-CN' : lang; }, [lang]);
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => { const f = () => setScrolled(window.scrollY > 8); f(); window.addEventListener('scroll', f, { passive: true }); return () => window.removeEventListener('scroll', f); }, []);
   const idx = Math.max(0, TABS.findIndex(([id]) => id === tab));
   return (
-    <div className="app">
+    <div className="app" data-scrolled={scrolled}>
       <div className="aurora" aria-hidden />
       <Particles />
       <FxHost />
-      <header className="top"><Mascot mood="wave" size={34} tappable={false} /><span>{t('app.name')}</span></header>
+      <header className="top">{theme.mascot !== 'none' && <Mascot mood="wave" size={scrolled ? 26 : 34} tappable={false} />}<span>{t('app.name')}</span></header>
       <main key={tab} className="page">{tab === 'jars' ? <Jars /> : tab === 'money' ? <Money /> : tab === 'invest' ? <Invest /> : tab === 'me' ? <Me /> : <Home go={setTab} />}</main>
       <nav className="tabs" style={{ ['--i' as string]: idx }}>
         <i className="ind" aria-hidden />

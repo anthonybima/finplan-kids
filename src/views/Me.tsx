@@ -38,7 +38,7 @@ export default function Me() {
         <div className="themes" role="radiogroup" aria-label={t('me.theme')}>
           {THEME_IDS.map((id) => (
             <button key={id} type="button" role="radio" aria-checked={theme.id === id} className={`theme-card ${theme.id === id ? 'sel' : ''}`} data-theme={id} onClick={() => pick(id)}>
-              <span className="theme-prev"><Mascot theme={id} mood="happy" size={64} tappable={false} /></span>
+              <span className="theme-prev">{THEMES[id].mascot === 'none' ? <span className="mini-fin"><small>Rp</small><b>12,5jt</b><em>▲ 4,2%</em></span> : <Mascot theme={id} mood="happy" size={64} tappable={false} />}</span>
               <b>{t('theme.' + id)}</b><small>{t('theme.' + id + '.d')}</small>
               <span className="swatch" aria-hidden>{THEMES[id].swatch.map((c) => <i key={c} style={{ background: c }} />)}</span>
             </button>
