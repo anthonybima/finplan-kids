@@ -229,7 +229,7 @@ input[type=range] { padding: 0; min-height: 36px; accent-color: var(--accent2); 
 html[data-theme^="basic"] *, html[data-theme^="basic"] *::before, html[data-theme^="basic"] *::after { animation: none !important; }
 [data-theme^="basic"] body, html[data-theme^="basic"] { font-weight: 500; font-variant-numeric: tabular-nums; }
 [data-theme^="basic"] :is(b, strong, .h, h1, h2, h3) { font-weight: 700; } [data-theme^="basic"] h1 { font-size: 22px; letter-spacing: -.02em; } [data-theme^="basic"] .h { font-size: 16px; }
-[data-theme^="basic"] :is(.muted, .label, small, .field > span):not(.good):not(.bad) { color: var(--muted); opacity: 1; } [data-theme^="basic"] .label { font-size: 12px; }
+[data-theme^="basic"] :is(.muted, .label, small, .field > span):not(.good):not(.bad):not(.btn *) { color: var(--muted); opacity: 1; } [data-theme^="basic"] .label { font-size: 12px; }
 [data-theme^="basic"] .aurora, [data-theme^="basic"] .ripple, [data-theme^="basic"] .sparks, [data-theme^="basic"] .confetti, [data-theme^="basic"] .pip-toast, [data-theme^="basic"] .particles, [data-theme^="basic"] .basic-icon { display: none; }
 [data-theme^="basic"] .pressed { transform: scale(.98); transition-duration: .08s; }
 [data-theme^="basic"] .app { padding-bottom: 96px; }
